@@ -1,63 +1,128 @@
-CONTRACT_VERSION = "1.0"
-ALLOWED_STATUSES = {"succeeded","failed","needs_clarification","blocked_by_guardrail"}
-KNOWN_AGENTS = {"planner","builder","tester"}
+
+import copy
+import re
+
+CONTRACT_VERSION = "0.1"
+ALLOWED_STATUSES = {"succeeded", "failed", "needs_clarification", "blocked_by_guardrail"}
+AGENT_TYPES = {"planner": "create_plan", "builder": "implement_task", "tester": "verify_change"}
+
+TASK_KEYS = {"contract_version", "run_id", "task_id", "agent", "type",
+             "inputs", "constraints", "budget"}
+INPUT_REQUIRED = {"ticket_id", "task_spec", "repo_ref"}
+INPUT_ALLOWED = INPUT_REQUIRED | {"repair_context"}
+CONSTRAINT_KEYS = {"max_iterations", "no_new_dependencies", "allowed_paths"}
+RESULT_KEYS = {"contract_version", "run_id", "task_id", "agent", "status",
+               "outputs", "artifacts", "metrics", "errors"}
+METRIC_KEYS = {"iterations", "tokens", "seconds"}
+
+# Each agent has its own output shape (Team 2's schema only describes the Builder's).
+OUTPUT_DEFAULTS = {
+    "planner": {"plan": [], "task_spec": None, "open_questions": []},
+    "builder": {"branch": None, "commit": None, "summary": "", "assumptions": []},
+    "tester": {"tests_run": 0, "defects": [], "summary": ""},
+}
+
 
 class ContractError(Exception):
-    """Error raised when a contract violation is detected."""
-    
-def make_task(run_id, agent, ticket_id, attempt=1, inputs=None, constraints=None, budget = None):
+    """Raised when an envelope does not follow the contract."""
 
-    return{
+
+def _require(condition, message):
+    if not condition:
+        raise ContractError(message)
+
+
+def _keys(obj, name, required, allowed=None):
+    allowed = required if allowed is None else allowed
+    _require(isinstance(obj, dict), f"{name} must be an object")
+    missing, extra = required - set(obj), set(obj) - allowed
+    _require(not missing, f"{name} is missing {sorted(missing)}")
+    _require(not extra, f"{name} has unknown fields {sorted(extra)}")
+
+
+def make_task(run_id, task_id, agent, ticket_id, task_spec, repo_ref,
+              constraints, budget, repair_context=None):
+    inputs = {"ticket_id": ticket_id,
+              "task_spec": copy.deepcopy(task_spec),
+              "repo_ref": copy.deepcopy(repo_ref)}
+    if repair_context is not None:
+        inputs["repair_context"] = copy.deepcopy(repair_context)
+    task = {
         "contract_version": CONTRACT_VERSION,
         "run_id": run_id,
-        "task_id":f"{run_id}-{agent}-{attempt}",
+        "task_id": task_id,
         "agent": agent,
-        "attempt": attempt,
-        "inputs": {"ticket_id": ticket_id, **(inputs or {})},
-        "constraints": constraints or {},
-        "budget": budget or{},
+        "type": AGENT_TYPES[agent],
+        "inputs": inputs,
+        "constraints": copy.deepcopy(constraints),
+        "budget": copy.deepcopy(budget),
     }
+    validate_task(task)
+    return task
 
-def make_result(task, status, outputs=None,errors=None,metrics=None):
-    if status not in ALLOWED_STATUSES:
-        raise ContractError(f"Invalid status: {status}")
-    return{
+
+def make_result(task, status, outputs=None, errors=None, artifacts=None, metrics=None):
+    _require(status in ALLOWED_STATUSES, f"Invalid status: {status}")
+    return {
         "contract_version": CONTRACT_VERSION,
         "run_id": task["run_id"],
+        "task_id": task["task_id"],
         "agent": task["agent"],
         "status": status,
-        "outputs": outputs or {},
+        "outputs": {**copy.deepcopy(OUTPUT_DEFAULTS[task["agent"]]), **(outputs or {})},
+        "artifacts": artifacts or [],
+        "metrics": {"iterations": 0, "tokens": 0, "seconds": 0, **(metrics or {})},
         "errors": errors or [],
-        "metrics": metrics or {}
     }
 
+
 def validate_task(task):
-    if not isinstance(task, dict):
-        raise ContractError("Invalid task format")
-    for key in ("contract_version", "run_id", "agent", , "inputs"):
-        if key not in task:
-            raise ContractError(f"task is missing '{key}'")
-        if task["contract_version"] != CONTRACT_VERSION:
-            raise ContractError(f"Incompatible contract version: {task['contract_version']}")
-        if task["agent"] not in KNOWN_AGENTS:
-            raise ContractError(f"Unknown agent: {task['agent']}")
-        return True
+    """Agents use this to reject bad input."""
+    _keys(task, "task", TASK_KEYS)
+    _require(task["contract_version"] == CONTRACT_VERSION,
+             f"contract_version must be {CONTRACT_VERSION}")
+    _require(isinstance(task["run_id"], str) and re.fullmatch(r"run-[0-9]+", task["run_id"]),
+             "run_id must look like run-7")
+    _require(isinstance(task["task_id"], str) and re.fullmatch(r"t-[0-9]+", task["task_id"]),
+             "task_id must look like t-3")
+    _require(task["agent"] in AGENT_TYPES, f"unknown agent '{task['agent']}'")
+    _require(task["type"] == AGENT_TYPES[task["agent"]],
+             f"type must be '{AGENT_TYPES[task['agent']]}' for {task['agent']}")
+
+    inputs = task["inputs"]
+    _keys(inputs, "inputs", INPUT_REQUIRED, INPUT_ALLOWED)
+    _keys(inputs["task_spec"], "task_spec", {"id", "title", "acceptance"})
+    _require(isinstance(inputs["task_spec"]["acceptance"], list), "acceptance must be a list")
+    _keys(inputs["repo_ref"], "repo_ref", {"branch", "base"})
+    repair = inputs.get("repair_context")
+    if repair is not None:
+        _keys(repair, "repair_context", {"attempt", "defects"})
+        _require(repair["attempt"] in (2, 3), "repair attempt must be 2 or 3")
+        _require(isinstance(repair["defects"], list), "defects must be a list")
+        for defect in repair["defects"]:
+            _keys(defect, "defect", {"id", "severity", "description"},
+                  {"id", "severity", "description", "file", "line"})
+
+    _keys(task["constraints"], "constraints", set(), CONSTRAINT_KEYS)
+    _keys(task["budget"], "budget", {"max_tokens", "max_seconds"})
+    for field in ("max_tokens", "max_seconds"):
+        value = task["budget"][field]
+        _require(isinstance(value, int) and value >= 1, f"budget.{field} must be an integer >= 1")
+    return True
 
 
 def validate_result(result, task):
-    if not isinstance(result, dict):
-        raise ContractError("Invalid result format")
-    for key in ("contract_version", "run_id", "agent", "status", "outputs", "errors",):
-        if key not in result:
-            raise ContractError(f"result is missing '{key}'")
-    if result["contract_version"] != CONTRACT_VERSION:
-        raise ContractError(f"Incompatible contract version: {result['contract_version']}")
-    if result["agent"] != task["agent"]:
-        raise ContractError(f"Agent mismatch: {result['agent']} != {task['agent']}")
-    if result["status"] != task["status"]:
-        raise ContractError(f"Status mismatch: {result['status']} != {task['status']}")
-    if not isinstance(result["outputs"],dict):
-        raise ContractError(f"Invalid outputs format: {result['outputs']}")
-    if not isinstance(result["errors"], list):
-        raise ContractError(f"Invalid errors format: {result['errors']}")
+    """The manager uses this to check an agent's answer before trusting it."""
+    _keys(result, "result", RESULT_KEYS)
+    _require(result["contract_version"] == CONTRACT_VERSION, "wrong contract_version")
+    _require(result["run_id"] == task["run_id"], "result belongs to a different run")
+    _require(result["task_id"] == task["task_id"], "result belongs to a different task")
+    _require(result["agent"] == task["agent"], "result came from a different agent")
+    _require(result["status"] in ALLOWED_STATUSES, f"invalid status '{result['status']}'")
+    _keys(result["outputs"], "outputs", set(OUTPUT_DEFAULTS[task["agent"]]))
+    _require(isinstance(result["artifacts"], list), "artifacts must be a list")
+    for artifact in result["artifacts"]:
+        _keys(artifact, "artifact", {"type", "uri"})
+    _keys(result["metrics"], "metrics", METRIC_KEYS)
+    _require(isinstance(result["errors"], list), "errors must be a list")
     return True
