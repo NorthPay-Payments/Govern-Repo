@@ -1,7 +1,8 @@
-"""HUMAN GATES (manager side). Records who, when, and why.
+"""HUMAN GATES (manager side). Records who, when, and why, and returns the decision.
 Set NORTHPAY_INTERACTIVE=1 to be asked on the keyboard; otherwise auto-approves."""
 import json
 import os
+from datetime import datetime, timezone
 from audit import log
 
 
@@ -14,6 +15,7 @@ def human_gate(run_id, gate_name, summary, auto_answer=True):
     else:
         who, approved = "alice@northpay.test", auto_answer
         why = "Looks correct" if approved else "Rejected"
-    log(run_id, f"GATE_{gate_name}",
-        json.dumps({"who": who, "approved": approved, "why": why}))
-    return approved
+    decision = {"approved": approved, "who": who, "why": why,
+                "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    log(run_id, f"GATE_{gate_name}", json.dumps(decision))
+    return decision
