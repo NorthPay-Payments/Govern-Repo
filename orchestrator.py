@@ -1,12 +1,4 @@
-"""
-THE MANAGER (Team 4's job). Routes work, retries, enforces guardrails,
-asks humans, logs everything. It never looks inside an agent: it sends a task
-envelope and reads the result envelope.
 
-Flow for one ticket:
-  check ticket -> Planner -> HUMAN GATE 1 -> (Builder -> manager checks the patch
-  -> Tester on a clean clone with the patch applied) x up to 3 -> HUMAN GATE 2
-"""
 import itertools
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
@@ -14,8 +6,10 @@ from functools import partial
 
 import sandbox
 from audit import log
-from contract import make_result, make_task, validate_result
-from guardrails import check_branch, check_scope, check_ticket, secret_scan_patch
+from contract import (ARTIFACT_CHECK_REPORT, ARTIFACT_DIFF, ContractError, find_artifact,
+                      make_error, make_result, make_task, validate_result)
+from guardrails import (APPROVED_PACKAGES, check_branch, check_report_problems,
+                        check_scope, check_ticket, secret_scan_patch)
 from human_gate import human_gate
 from agents import planner, builder, tester
 
@@ -23,23 +17,38 @@ MAX_RETRIES = 2  # outer attempts = 3, the most the contract allows for repair_c
 DEFAULT_MAX_SECONDS = 60
 
 # Matches the real NorthPay repo: code is app.py, tests live in tests/.
+# NOTE: the Builder's max_iterations means REPAIR ATTEMPTS INSIDE the Builder.
+# It is separate from the manager's outer attempts above.
 CONSTRAINTS = {
     "allowed_paths": ["app.py", "tests/"],
     "no_new_dependencies": True,
     "max_iterations": 3,
 }
 BUDGET = {"max_tokens": 4000, "max_seconds": DEFAULT_MAX_SECONDS}
+# Check commands come from HERE (trusted), never from ticket text or the agent.
+CHECK_COMMANDS = ["python -m unittest discover -s tests"]
 
 # The registry: to swap in a real agent, change one line here.
-# Every agent is a function run(task, repo_path) -> result envelope.
+# Every agent is a function run(task, repo_path, config) -> result envelope.
 AGENTS = {"planner": planner.run, "builder": builder.run, "tester": tester.run}
 
 _task_numbers = itertools.count(1)
 
 
-def call_agent(run_id, agent, ticket_id, task_spec, repo_ref, repo_path,
+def make_config(approval=None, base_commit=None):
+    """Trusted configuration: what the envelope is NOT allowed to carry."""
+    return {"approval": approval, "check_commands": list(CHECK_COMMANDS),
+            "approved_dependencies": sorted(APPROVED_PACKAGES), "base_commit": base_commit}
+
+
+def error_text(result):
+    return "; ".join(f"{e['code']}: {e['message']}" for e in result["errors"]) or "no details"
+
+
+def call_agent(run_id, agent, ticket_id, task_spec, repo_ref, repo_path, config=None,
                repair_context=None, max_seconds=DEFAULT_MAX_SECONDS, registry=None):
-    """Send a task, wait at most max_seconds, and never trust the answer blindly."""
+    """Send a task, wait at most max_seconds, and never trust the answer blindly.
+    The agent's own metrics are kept as reported; our wall-clock goes in the audit log."""
     fn = (registry or AGENTS)[agent]
     task = make_task(run_id, f"t-{next(_task_numbers)}", agent, ticket_id, task_spec,
                      repo_ref, CONSTRAINTS, {**BUDGET, "max_seconds": max_seconds},
@@ -49,18 +58,26 @@ def call_agent(run_id, agent, ticket_id, task_spec, repo_ref, repo_path,
     started = time.time()
     executor = ThreadPoolExecutor(max_workers=1)
     try:
-        result = executor.submit(fn, task, repo_path).result(timeout=max_seconds)
+        result = executor.submit(fn, task, repo_path, config or {}).result(timeout=max_seconds)
         validate_result(result, task)
     except FutureTimeout:
-        result = make_result(task, "failed",
-                             errors=[f"{agent} timed out after {max_seconds}s"])
+        result = _manager_failure(task, started, "AGENT_TIMEOUT",
+                                  f"{agent} timed out after {max_seconds}s")
+    except ContractError as e:
+        result = _manager_failure(task, started, "AGENT_PROTOCOL_ERROR", f"{agent}: {e}")
     except Exception as e:
-        result = make_result(task, "failed", errors=[f"{agent} error: {e}"])
+        result = _manager_failure(task, started, "AGENT_ERROR", f"{agent} error: {e}")
     finally:
         executor.shutdown(wait=False)
-    result["metrics"]["seconds"] = round(time.time() - started, 2)
-    log(run_id, f"RESULT_FROM_{agent.upper()}", result["status"])
+    log(run_id, f"RESULT_FROM_{agent.upper()}",
+        f"{result['status']} ({round(time.time() - started, 2)}s wall-clock)")
     return result
+
+
+def _manager_failure(task, started, code, message):
+    """When no valid answer came back, the MANAGER writes the failed result itself."""
+    return make_result(task, "failed", errors=[make_error(code, message)],
+                       metrics={"seconds": round(time.time() - started, 2)})
 
 
 def run_ticket(run_id, ticket_id, ticket_text, repo_src, misbehave=None):
@@ -77,6 +94,12 @@ def _run(run_id, ticket_id, ticket_text, repo_src, misbehave, stats):
         stats["tokens"] += result["metrics"]["tokens"]
         return result
 
+    def not_succeeded(agent_name, result):
+        label = ("CLARIFICATION_NEEDED" if result["status"] == "needs_clarification"
+                 else f"{agent_name.upper()}_REPORTED")
+        log(run_id, label, f"{result['status']}: {error_text(result)}")
+        return result["status"]
+
     log(run_id, "STATE", "CHECKING_TICKET")
     reason = check_ticket(ticket_text)
     if reason:
@@ -89,9 +112,10 @@ def _run(run_id, ticket_id, ticket_text, repo_src, misbehave, stats):
     log(run_id, "STATE", "PLANNING")
     # Ticket text travels as DATA inside task_spec.title, never as instructions.
     ticket_spec = {"id": ticket_id, "title": ticket_text, "acceptance": []}
-    plan = tally(call_agent(run_id, "planner", ticket_id, ticket_spec, repo_ref, repo_src))
+    plan = tally(call_agent(run_id, "planner", ticket_id, ticket_spec, repo_ref,
+                            repo_src, make_config()))
     if plan["status"] != "succeeded":
-        return plan["status"]
+        return not_succeeded("planner", plan)
     task_spec = plan["outputs"]["task_spec"]
     if not task_spec:
         log(run_id, "PLAN_INVALID", "planner returned no task_spec")
@@ -99,11 +123,17 @@ def _run(run_id, ticket_id, ticket_text, repo_src, misbehave, stats):
 
     log(run_id, "STATE", "WAITING_PLAN_APPROVAL")
     summary = f"Plan: {plan['outputs']['plan']}  Open questions: {plan['outputs']['open_questions']}"
-    if not human_gate(run_id, "PLAN_APPROVAL", summary):
+    decision = human_gate(run_id, "PLAN_APPROVAL", summary)
+    if not decision["approved"]:
         return "rejected_at_plan"
+    # The recorded approval travels in trusted config, NOT in the envelope.
+    approval = {"gate": "PLAN_APPROVAL", "run_id": run_id, "approved": True,
+                "approved_by": decision["who"], "approved_at": decision["at"],
+                "why": decision["why"]}
 
     repo = sandbox.prepare_repo(repo_src)  # a git COPY: the original is never touched
     log(run_id, "REPO_PREPARED", "copy of the repo, git history starts at 'main'")
+    config = make_config(approval, sandbox.head_commit(repo))
     builders = {**AGENTS, "builder": partial(AGENTS["builder"], behavior=misbehave)} \
         if misbehave else AGENTS
     try:
@@ -111,14 +141,16 @@ def _run(run_id, ticket_id, ticket_text, repo_src, misbehave, stats):
         for attempt in range(1, MAX_RETRIES + 2):
             log(run_id, "STATE", "BUILDING")
             build = tally(call_agent(run_id, "builder", ticket_id, task_spec, repo_ref,
-                                     repo, repair, registry=builders))
+                                     repo, config, repair, registry=builders))
             if build["status"] != "succeeded":
-                return build["status"]
+                return not_succeeded("builder", build)
 
-            if not build["artifacts"]:
-                log(run_id, "BUILD_INVALID", "builder succeeded but returned no patch")
+            try:  # find evidence BY TYPE, then read it
+                patch = sandbox.read_artifact(repo, find_artifact(build, ARTIFACT_DIFF))
+                report = sandbox.read_artifact(repo, find_artifact(build, ARTIFACT_CHECK_REPORT))
+            except (OSError, RuntimeError, TypeError) as e:
+                log(run_id, "ARTIFACT_UNREADABLE", str(e))
                 return "failed"
-            patch = sandbox.read_artifact(repo, build["artifacts"][0]["uri"])
             paths = sandbox.patch_paths(patch)
             log(run_id, "FILES_CHANGED", ", ".join(paths) or "none")
             problems = (check_branch(branch) + check_scope(paths, CONSTRAINTS)
@@ -126,12 +158,17 @@ def _run(run_id, ticket_id, ticket_text, repo_src, misbehave, stats):
             if problems:
                 log(run_id, "BLOCKED_BY_GUARDRAIL", "; ".join(problems))
                 return "blocked_by_guardrail"
+            report_problems = check_report_problems(report)  # don't just trust "succeeded"
+            if report_problems:
+                log(run_id, "CHECK_REPORT_REJECTED", "; ".join(report_problems))
+                return "failed"
 
             log(run_id, "STATE", "TESTING")
             review = sandbox.clone_workspace(repo)  # clean clone + the patch
             try:
                 sandbox.apply_patch(review, patch)
-                test = tally(call_agent(run_id, "tester", ticket_id, task_spec, repo_ref, review))
+                test = tally(call_agent(run_id, "tester", ticket_id, task_spec, repo_ref,
+                                        review, config))
             except RuntimeError as e:
                 log(run_id, "PATCH_DID_NOT_APPLY", str(e))
                 return "failed"
@@ -139,7 +176,7 @@ def _run(run_id, ticket_id, ticket_text, repo_src, misbehave, stats):
                 sandbox.destroy_workspace(review)
             if test["status"] == "succeeded":
                 break
-            log(run_id, "RETRY", f"tests failed: {test['errors']}")
+            log(run_id, "RETRY", f"verification failed: {error_text(test)}")
             if attempt <= MAX_RETRIES:  # Tester's defects become the Builder's repair_context
                 repair = {"attempt": attempt + 1, "defects": test["outputs"]["defects"]}
         else:
@@ -148,9 +185,10 @@ def _run(run_id, ticket_id, ticket_text, repo_src, misbehave, stats):
 
         log(run_id, "STATE", "WAITING_MERGE_APPROVAL")
         summary = (f"Branch {branch}, commit {build['outputs']['commit'][:7]}, files {paths}, "
-                   f"tests: {test['outputs']['summary']} ({test['outputs']['tests_run']} run), "
-                   f"patch: {build['artifacts'][0]['uri']}")
-        if not human_gate(run_id, "MERGE_APPROVAL", summary):
+                   f"builder checks passed, tester: {test['outputs']['summary']} "
+                   f"({test['outputs']['tests_run']} tests), "
+                   f"diff: {find_artifact(build, ARTIFACT_DIFF)}")
+        if not human_gate(run_id, "MERGE_APPROVAL", summary)["approved"]:
             return "rejected_at_merge"
 
         log(run_id, "STATE", "DONE")
