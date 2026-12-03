@@ -1,10 +1,14 @@
 
+
 import copy
 import re
 
 CONTRACT_VERSION = "0.1"
 ALLOWED_STATUSES = {"succeeded", "failed", "needs_clarification", "blocked_by_guardrail"}
 AGENT_TYPES = {"planner": "create_plan", "builder": "implement_task", "tester": "verify_change"}
+
+ARTIFACT_DIFF = "diff"
+ARTIFACT_CHECK_REPORT = "check_report"
 
 TASK_KEYS = {"contract_version", "run_id", "task_id", "agent", "type",
              "inputs", "constraints", "budget"}
@@ -14,6 +18,7 @@ CONSTRAINT_KEYS = {"max_iterations", "no_new_dependencies", "allowed_paths"}
 RESULT_KEYS = {"contract_version", "run_id", "task_id", "agent", "status",
                "outputs", "artifacts", "metrics", "errors"}
 METRIC_KEYS = {"iterations", "tokens", "seconds"}
+COMMIT_ID = re.compile(r"[0-9a-f]{40}")
 
 # Each agent has its own output shape (Team 2's schema only describes the Builder's).
 OUTPUT_DEFAULTS = {
@@ -38,6 +43,22 @@ def _keys(obj, name, required, allowed=None):
     missing, extra = required - set(obj), set(obj) - allowed
     _require(not missing, f"{name} is missing {sorted(missing)}")
     _require(not extra, f"{name} has unknown fields {sorted(extra)}")
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _non_empty_str(value):
+    return isinstance(value, str) and value.strip() != ""
+
+
+def make_error(code, message):
+    return {"code": code, "message": message}
 
 
 def make_task(run_id, task_id, agent, ticket_id, task_spec, repo_ref,
@@ -76,6 +97,14 @@ def make_result(task, status, outputs=None, errors=None, artifacts=None, metrics
     }
 
 
+def find_artifact(result, artifact_type):
+    """Return the uri of the first artifact of this type, or None."""
+    for artifact in result.get("artifacts", []):
+        if artifact.get("type") == artifact_type:
+            return artifact["uri"]
+    return None
+
+
 def validate_task(task):
     """Agents use this to reject bad input."""
     _keys(task, "task", TASK_KEYS)
@@ -104,11 +133,35 @@ def validate_task(task):
                   {"id", "severity", "description", "file", "line"})
 
     _keys(task["constraints"], "constraints", set(), CONSTRAINT_KEYS)
-    _keys(task["budget"], "budget", {"max_tokens", "max_seconds"})
-    for field in ("max_tokens", "max_seconds"):
-        value = task["budget"][field]
-        _require(isinstance(value, int) and value >= 1, f"budget.{field} must be an integer >= 1")
+    budget = task["budget"]
+    _keys(budget, "budget", {"max_tokens", "max_seconds"})
+    _require(_is_int(budget["max_tokens"]) and budget["max_tokens"] >= 1,
+             "budget.max_tokens must be an integer >= 1")
+    _require(_is_number(budget["max_seconds"]) and budget["max_seconds"] > 0,
+             "budget.max_seconds must be a positive number")
+
+    if task["agent"] == "builder":
+        _validate_builder_rules(task)
     return True
+
+
+def _validate_builder_rules(task):
+    """BUILDER_CONTRACT.md: every field required, acceptance non-empty."""
+    spec, ref = task["inputs"]["task_spec"], task["inputs"]["repo_ref"]
+    for field in ("id", "title"):
+        _require(_non_empty_str(spec[field]), f"task_spec.{field} must be a non-empty string")
+    _require(spec["acceptance"] and all(_non_empty_str(a) for a in spec["acceptance"]),
+             "task_spec.acceptance must be a non-empty list of non-empty strings")
+    for field in ("branch", "base"):
+        _require(_non_empty_str(ref[field]), f"repo_ref.{field} must be a non-empty string")
+    c = task["constraints"]
+    _require(CONSTRAINT_KEYS <= set(c), f"constraints must include {sorted(CONSTRAINT_KEYS)}")
+    _require(_is_int(c["max_iterations"]) and c["max_iterations"] >= 0,
+             "max_iterations must be an integer >= 0")
+    _require(isinstance(c["no_new_dependencies"], bool), "no_new_dependencies must be a boolean")
+    _require(isinstance(c["allowed_paths"], list) and c["allowed_paths"]
+             and all(_non_empty_str(p) for p in c["allowed_paths"]),
+             "allowed_paths must be a non-empty list of strings")
 
 
 def validate_result(result, task):
@@ -124,5 +177,35 @@ def validate_result(result, task):
     for artifact in result["artifacts"]:
         _keys(artifact, "artifact", {"type", "uri"})
     _keys(result["metrics"], "metrics", METRIC_KEYS)
+    metrics = result["metrics"]
+    _require(_is_int(metrics["iterations"]) and metrics["iterations"] >= 0,
+             "metrics.iterations must be an integer >= 0")
+    _require(_is_int(metrics["tokens"]) and metrics["tokens"] >= 0,
+             "metrics.tokens must be an integer >= 0")
+    _require(_is_number(metrics["seconds"]) and metrics["seconds"] >= 0,
+             "metrics.seconds must be a number >= 0")
     _require(isinstance(result["errors"], list), "errors must be a list")
+    for error in result["errors"]:
+        _keys(error, "error", {"code", "message"})
+        _require(_non_empty_str(error["code"]) and _non_empty_str(error["message"]),
+                 "error code and message must be non-empty strings")
+
+    succeeded = result["status"] == "succeeded"
+    _require(not (succeeded and result["errors"]), "a succeeded result must have no errors")
+    if task["agent"] == "builder":
+        _validate_builder_result(result, succeeded)
     return True
+
+
+def _validate_builder_result(result, succeeded):
+    """BUILDER_CONTRACT.md: what success requires, and that failures explain themselves."""
+    if not succeeded:
+        _require(result["errors"], "a non-succeeded builder result must explain itself in errors")
+        return
+    out = result["outputs"]
+    _require(_non_empty_str(out["branch"]), "a succeeded builder result needs a branch")
+    _require(isinstance(out["commit"], str) and COMMIT_ID.fullmatch(out["commit"]),
+             "a succeeded builder result needs the full 40-character commit id")
+    kinds = {a["type"] for a in result["artifacts"]}
+    _require({ARTIFACT_DIFF, ARTIFACT_CHECK_REPORT} <= kinds,
+             "a succeeded builder result needs a diff and a check_report artifact")
