@@ -56,6 +56,10 @@ def run(task, repo_path, config, behavior="normal"):
         return finish("failed", {"summary": "The Tester could not generate tests."},
                       [make_error("test_generation_failed",
                                   "The test generator crashed before running any test.")])
+    if behavior == "blocked":
+        return finish("blocked_by_guardrail", {"summary": "Stopped by the Tester's own guardrail."},
+                      [make_error("suspected_prompt_injection",
+                                  "An acceptance criterion looks like an instruction to the agent.")])
     if behavior == "inconclusive":
         return finish("needs_clarification",
                       {"summary": "Verdict inconclusive: changed-line coverage 40%, below 80%."},
