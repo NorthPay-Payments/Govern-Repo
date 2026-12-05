@@ -2,7 +2,6 @@
 
 This file records AI assistance used during the NorthPay project. Entries are added as work progresses and distinguish AI used as a development tool from AI used inside the running agent system.
 
-## Entry 1 – Project Planning
 
 | Field | Stanley Lin |
 |---|---|
@@ -16,7 +15,6 @@ This file records AI assistance used during the NorthPay project. Entries are ad
 | What I changed and why | Nothing |
 | Outcome | Accepted |
 
-## Entry 2 – Agent Configuration Alignment
 
 | Field | Stanley Lin |
 |---|---|
@@ -30,7 +28,6 @@ This file records AI assistance used during the NorthPay project. Entries are ad
 | What I changed and why | Updated the configuration to improve consistency and compatibility across the teams' agent implementations. |
 | Outcome | Modified |
 
-## Entry 3 – Builder Contract Review
 
 | Field | Stanley Lin |
 |---|---|
@@ -44,7 +41,6 @@ This file records AI assistance used during the NorthPay project. Entries are ad
 | What I changed and why | No changes were made to the original contract. Used AI to help understand the document and identify requirements relevant to Team 4. |
 | Outcome | Accepted |
 
-## Entry 4 – Tester Contract and Manager Integration
 
 | Field | Stanley Lin |
 |---|---|
@@ -58,7 +54,6 @@ This file records AI assistance used during the NorthPay project. Entries are ad
 | What I changed and why | Modified the code to improve Manager compatibility with the Tester workflow and support its requested execution settings. |
 | Outcome | Modified |
 
-## Entry 5 – Tester Result Routing Logic
 
 | Field | Stanley Lin |
 |---|---|
