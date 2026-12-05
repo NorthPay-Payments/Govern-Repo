@@ -1,4 +1,6 @@
-
+"""
+THE MANAGER (Team 4's job). Routes work, retries, enforces guardrails,
+"""
 import itertools
 import os
 import time
@@ -39,6 +41,9 @@ CHECK_COMMANDS = ["python -m unittest discover -s tests"]
 # Reports live OUTSIDE the repo and outlive each run (evidence for the audit trail).
 ARTIFACTS_ROOT = (os.environ.get("NORTHPAY_ARTIFACTS_DIR")
                   or os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_artifacts"))
+
+# Results that need a person to look at them. The run stops; the Builder is never retried.
+NEEDS_A_HUMAN = {"needs_clarification", "blocked_by_guardrail"}
 
 # The registry: to swap in a real agent, change one line here.
 # Every agent is a function run(task, repo_path, config) -> result envelope.
@@ -129,9 +134,12 @@ def _run(run_id, ticket_id, ticket_text, repo_src, misbehave, stats):
         return result
 
     def not_succeeded(agent_name, result):
-        label = ("CLARIFICATION_NEEDED" if result["status"] == "needs_clarification"
-                 else f"{agent_name.upper()}_REPORTED")
-        log(run_id, label, f"{result['status']}: {error_text(result)}")
+        if result["status"] in NEEDS_A_HUMAN:  # same handling for any agent
+            log(run_id, "HUMAN_ATTENTION_NEEDED",
+                f"{agent_name} {result['status']}: {error_text(result)}")
+        else:
+            log(run_id, f"{agent_name.upper()}_REPORTED",
+                f"{result['status']}: {error_text(result)}")
         return result["status"]
 
     log(run_id, "STATE", "CHECKING_TICKET")
@@ -217,6 +225,7 @@ def _run(run_id, ticket_id, ticket_text, repo_src, misbehave, stats):
                     repair = {"attempt": attempt + 1, "defects": test["outputs"]["defects"]}
                 continue
             # Not the Builder's fault, or a human is needed: do NOT loop the Builder.
+            # (blocked_by_guardrail and needs_clarification are flagged for a human.)
             return not_succeeded("tester", test)
         else:
             log(run_id, "STATE", "FAILED_RETRY_LIMIT")
