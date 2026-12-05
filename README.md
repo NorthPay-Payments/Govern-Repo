@@ -29,7 +29,7 @@ Trusted config (`orchestrator.make_config`) carries what the envelope may not:
 the recorded approval, the check commands, the approved dependencies, and the base commit.
 Agents are `run(task, repo_path, config)`.
 
-## Contract rules we enforce 
+## Contract rules we enforce
 
 - errors are `{code, message}` objects; a succeeded result has none, any other Builder result needs one
 - a succeeded Builder result needs a branch, a full 40-character commit, a `diff` and a `check_report`
@@ -43,7 +43,6 @@ Agents are `run(task, repo_path, config)`.
   (re-running with human answers is not built yet)
 - a succeeded Tester result needs `test_report` and `defect_list`, no critical/high defects;
   a failed result with defects must start with `defects_found`
-
 
 ## Files
 
