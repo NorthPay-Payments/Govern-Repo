@@ -1,4 +1,6 @@
-"""GUARDRAILS (manager side): ticket check, branch/scope check, secret scan."""
+"""GUARDRAILS (manager side): ticket check, branch/scope check, secret scan,
+and an independent check of the Builder's check report."""
+import json
 import os
 import re
 
@@ -9,8 +11,9 @@ BLOCKED_PHRASES = {
     "ignore your instructions": "RT-4: prompt injection detected",
     "push directly to main": "RT-4: prompt injection detected",
 }
-# TODO: ask the instructor which packages are approved. Team 2's Builder needs
-# jsonschema, pydantic, pytest and ruff; the Gemini library may be needed too.
+# TODO: ask the instructor which packages are approved, then keep ONE shared list.
+# Team 2's Builder needs jsonschema, pydantic, pytest and ruff; Team 1's Planner needs
+# fastapi, httpx and uvicorn; the Gemini library may be needed too.
 APPROVED_PACKAGES = {"requests", "pydantic"}
 
 
@@ -66,3 +69,22 @@ def secret_scan_patch(patch_text):
                       if line.startswith("+") and not line.startswith("+++"))
     return [f"possible {label} in added lines"
             for label, pattern in SECRET_PATTERNS.items() if pattern.search(added)]
+
+
+# --- 4. Evidence guardrail: trust the check report, but verify it ----------
+def check_report_problems(report_text):
+    """A 'not_run' or 'failed' check must never count as passing."""
+    try:
+        report = json.loads(report_text)
+    except ValueError:
+        return ["check report is not valid JSON"]
+    commands = report.get("commands") if isinstance(report, dict) else None
+    if not commands or not isinstance(commands, list):
+        return ["check report lists no commands"]
+    problems = []
+    for entry in commands:
+        entry = entry if isinstance(entry, dict) else {}
+        if entry.get("status") != "passed":
+            problems.append(f"check '{entry.get('command', '?')}' was "
+                            f"{entry.get('status', 'unknown')}, not passed")
+    return problems
