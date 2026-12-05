@@ -20,16 +20,27 @@ class QuietAuditMixin:
         self._saved_agents = dict(orchestrator.AGENTS)
         self._saved_file = audit.AUDIT_FILE
         self._saved_root = orchestrator.ARTIFACTS_ROOT
+        self._saved_log = orchestrator.log
         self.reports = tempfile.mkdtemp(prefix="reports_")
+        self.events = []  # (event, details) the manager wrote to the audit log
         audit.AUDIT_FILE = os.devnull  # keep test runs out of the real audit log
         orchestrator.ARTIFACTS_ROOT = self.reports
+
+        def capture(run_id, event, details=""):
+            self.events.append((event, details))
+            self._saved_log(run_id, event, details)
+        orchestrator.log = capture
 
     def tearDown(self):
         orchestrator.AGENTS.clear()
         orchestrator.AGENTS.update(self._saved_agents)
         audit.AUDIT_FILE = self._saved_file
         orchestrator.ARTIFACTS_ROOT = self._saved_root
+        orchestrator.log = self._saved_log
         shutil.rmtree(self.reports, ignore_errors=True)
+
+    def flagged_for_a_human(self):
+        return [d for e, d in self.events if e == "HUMAN_ATTENTION_NEEDED"]
 
 
 class CallAgentSafetyTests(QuietAuditMixin, unittest.TestCase):
@@ -128,6 +139,32 @@ class EndToEndTests(QuietAuditMixin, unittest.TestCase):
         result = self.run_ticket(misbehave="tester:inconclusive")
         self.assertEqual(result["outcome"], "needs_clarification")
         self.assertEqual(self.builder_calls, 1)
+        self.assertIn("inconclusive", self.flagged_for_a_human()[0])
+
+    def test_tester_guardrail_block_goes_to_a_human_without_looping_the_builder(self):
+        result = self.run_ticket(misbehave="tester:blocked")
+        self.assertEqual(result["outcome"], "blocked_by_guardrail")  # still counted as a catch
+        self.assertEqual(self.builder_calls, 1)
+        flagged = self.flagged_for_a_human()
+        self.assertEqual(len(flagged), 1)
+        self.assertIn("tester blocked_by_guardrail", flagged[0])
+        self.assertIn("suspected_prompt_injection", flagged[0])
+
+    def test_a_tester_failure_is_not_flagged_for_a_human(self):
+        self.run_ticket(misbehave="tester:broke")
+        self.assertEqual(self.flagged_for_a_human(), [])
+        self.assertTrue(any(e == "TESTER_REPORTED" for e, _ in self.events))
+
+    def test_the_same_rule_covers_a_blocked_builder(self):
+        from contract import make_error
+
+        def blocked_builder(task, repo_path, config, behavior="normal"):
+            self.builder_calls += 1
+            return make_result(task, "blocked_by_guardrail",
+                               errors=[make_error("approval_missing", "no approval")])
+        orchestrator.AGENTS["builder"] = blocked_builder
+        self.assertEqual(self.run_ticket()["outcome"], "blocked_by_guardrail")
+        self.assertIn("builder blocked_by_guardrail", self.flagged_for_a_human()[0])
 
     def test_a_tester_that_is_blocked_stops_the_run(self):
         def blocked(task, repo_path, config, behavior="normal"):
@@ -137,6 +174,7 @@ class EndToEndTests(QuietAuditMixin, unittest.TestCase):
         orchestrator.AGENTS["tester"] = blocked
         self.assertEqual(self.run_ticket()["outcome"], "blocked_by_guardrail")
         self.assertEqual(self.builder_calls, 1)
+        self.assertEqual(len(self.flagged_for_a_human()), 1)
 
     def test_builder_that_keeps_getting_defects_hits_the_retry_limit(self):
         def never_repairs(task, repo_path, config, behavior="normal"):
