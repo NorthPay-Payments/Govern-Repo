@@ -2,4 +2,4 @@ __pycache__/
 audit_log.jsonl
 sandbox_runs/
 .env
-
+run_artifacts/
