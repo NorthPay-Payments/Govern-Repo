@@ -1,5 +1,4 @@
 
-
 import copy
 import re
 
@@ -9,6 +8,11 @@ AGENT_TYPES = {"planner": "create_plan", "builder": "implement_task", "tester": 
 
 ARTIFACT_DIFF = "diff"
 ARTIFACT_CHECK_REPORT = "check_report"
+ARTIFACT_TEST_REPORT = "test_report"
+ARTIFACT_DEFECT_LIST = "defect_list"
+ARTIFACT_GENERATED_TESTS = "generated_tests"
+SEVERITIES = {"critical", "high", "medium", "low"}
+DEFECT_KEYS = {"id", "severity", "description"}
 
 TASK_KEYS = {"contract_version", "run_id", "task_id", "agent", "type",
              "inputs", "constraints", "budget"}
@@ -129,8 +133,7 @@ def validate_task(task):
         _require(repair["attempt"] in (2, 3), "repair attempt must be 2 or 3")
         _require(isinstance(repair["defects"], list), "defects must be a list")
         for defect in repair["defects"]:
-            _keys(defect, "defect", {"id", "severity", "description"},
-                  {"id", "severity", "description", "file", "line"})
+            _validate_defect(defect)
 
     _keys(task["constraints"], "constraints", set(), CONSTRAINT_KEYS)
     budget = task["budget"]
@@ -140,13 +143,19 @@ def validate_task(task):
     _require(_is_number(budget["max_seconds"]) and budget["max_seconds"] > 0,
              "budget.max_seconds must be a positive number")
 
-    if task["agent"] == "builder":
-        _validate_builder_rules(task)
+    if task["agent"] in ("builder", "tester"):
+        _validate_strict_input_rules(task)
     return True
 
 
-def _validate_builder_rules(task):
-    """BUILDER_CONTRACT.md: every field required, acceptance non-empty."""
+def _validate_defect(defect):
+    _keys(defect, "defect", DEFECT_KEYS, DEFECT_KEYS | {"file", "line"})
+    _require(defect["severity"] in SEVERITIES,
+             f"defect severity must be one of {sorted(SEVERITIES)}")
+
+
+def _validate_strict_input_rules(task):
+    """BUILDER_CONTRACT.md and TESTER_CONTRACT.md: every field required, acceptance non-empty."""
     spec, ref = task["inputs"]["task_spec"], task["inputs"]["repo_ref"]
     for field in ("id", "title"):
         _require(_non_empty_str(spec[field]), f"task_spec.{field} must be a non-empty string")
@@ -194,6 +203,8 @@ def validate_result(result, task):
     _require(not (succeeded and result["errors"]), "a succeeded result must have no errors")
     if task["agent"] == "builder":
         _validate_builder_result(result, succeeded)
+    if task["agent"] == "tester":
+        _validate_tester_result(result, succeeded)
     return True
 
 
@@ -209,3 +220,22 @@ def _validate_builder_result(result, succeeded):
     kinds = {a["type"] for a in result["artifacts"]}
     _require({ARTIFACT_DIFF, ARTIFACT_CHECK_REPORT} <= kinds,
              "a succeeded builder result needs a diff and a check_report artifact")
+
+
+def _validate_tester_result(result, succeeded):
+    """TESTER_CONTRACT.md section 5: the verdict is folded into the status."""
+    defects = result["outputs"]["defects"]
+    _require(isinstance(defects, list), "defects must be a list")
+    for defect in defects:
+        _validate_defect(defect)
+    if succeeded:
+        _require(not any(d["severity"] in ("critical", "high") for d in defects),
+                 "a succeeded tester result cannot carry a critical or high defect")
+        kinds = {a["type"] for a in result["artifacts"]}
+        _require({ARTIFACT_TEST_REPORT, ARTIFACT_DEFECT_LIST} <= kinds,
+                 "a succeeded tester result needs a test_report and a defect_list artifact")
+        return
+    _require(result["errors"], "a non-succeeded tester result must explain itself in errors")
+    if result["status"] == "failed" and defects:
+        _require(result["errors"][0]["code"] == "defects_found",
+                 "a failed result with defects must start with the error code defects_found")
