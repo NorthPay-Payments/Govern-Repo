@@ -52,14 +52,40 @@ def destroy_workspace(path):
     shutil.rmtree(os.path.dirname(path), ignore_errors=True)
 
 
-def read_artifact(repo, uri):
-    """Read an artifact (patch, check report) the agent says it wrote inside the repo."""
-    root = os.path.realpath(repo)
-    full = os.path.realpath(os.path.join(root, uri))
-    if not full.startswith(root + os.sep):
-        raise RuntimeError(f"artifact path escapes the repo: {uri}")
-    with open(full, "r", encoding="utf-8") as f:
-        return f.read()
+def artifacts_dir_problem(artifacts_dir, repo_path):
+    """TESTER_CONTRACT.md section 4: absolute, and never inside the repo workspace."""
+    if not isinstance(artifacts_dir, str) or not artifacts_dir:
+        return "artifacts_dir is missing"
+    if not os.path.isabs(artifacts_dir):
+        return "artifacts_dir must be an absolute path"
+    folder, repo = os.path.realpath(artifacts_dir), os.path.realpath(repo_path)
+    if folder == repo or folder.startswith(repo + os.sep):
+        return "artifacts_dir must not be inside the repo"
+    return None
+
+
+def write_artifact(artifacts_dir, run_id, task_id, name, text):
+    """Save <artifacts_dir>/<run_id>/<task_id>/<name>; return the uri relative to artifacts_dir."""
+    destination = os.path.join(artifacts_dir, run_id, task_id, name)
+    os.makedirs(os.path.dirname(destination), exist_ok=True)
+    with open(destination, "w", encoding="utf-8") as f:
+        f.write(text)
+    return f"{run_id}/{task_id}/{name}"
+
+
+def read_artifact(artifacts_dir, uri):
+    """Read an artifact an agent says it wrote. The uri is relative to artifacts_dir.
+    Tolerates a leading 'artifacts/' (the Builder doc's examples use it). Never escapes the folder."""
+    root = os.path.realpath(artifacts_dir)
+    candidates = [uri] + ([uri[len("artifacts/"):]] if uri.startswith("artifacts/") else [])
+    for candidate in candidates:
+        full = os.path.realpath(os.path.join(root, candidate))
+        if not full.startswith(root + os.sep):
+            raise RuntimeError(f"artifact path escapes artifacts_dir: {uri}")
+        if os.path.isfile(full):
+            with open(full, "r", encoding="utf-8") as f:
+                return f.read()
+    raise FileNotFoundError(f"artifact not found: {uri}")
 
 
 def patch_paths(patch_text):
@@ -69,6 +95,24 @@ def patch_paths(patch_text):
 
 def apply_patch(workspace, patch_text):
     git(["apply", "--whitespace=nowarn", "-"], workspace, input_text=patch_text)
+
+
+def commit_patch(repo, branch, base, patch_text, message, create_branch):
+    """Apply a patch to the prepared repo and commit it. Never touches main."""
+    if create_branch:
+        git(["checkout", "-q", "-b", branch, base], repo)
+    apply_patch(repo, patch_text)
+    git(["add", "--all"], repo)
+    git([*_COMMITTER, "commit", "-q", "-m", message], repo)
+    return head_commit(repo)
+
+
+def changed_since(repo, base):
+    return [p for p in git(["diff", "--name-only", f"{base}..HEAD"], repo).splitlines() if p]
+
+
+def diff_since(repo, base):
+    return git(["diff", "--binary", f"{base}..HEAD"], repo)
 
 
 def run_command(command, cwd, timeout=60):
