@@ -198,6 +198,11 @@ class FakeAgentTests(unittest.TestCase):
         self.assertEqual((vague["status"], vague["errors"][0]["code"]),
                          ("needs_clarification", "inconclusive"))
 
+    def test_tester_guardrail_block_uses_its_own_code(self):
+        blocked = self.verify_with(self.diff_of(self.build()), behavior="blocked")
+        self.assertEqual((blocked["status"], blocked["errors"][0]["code"]),
+                         ("blocked_by_guardrail", "suspected_prompt_injection"))
+
     def test_tester_artifacts_dir_must_be_valid(self):
         patch = self.diff_of(self.build())
         workspace_inside = make_config(self.repo, "relative")
