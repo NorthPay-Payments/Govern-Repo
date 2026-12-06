@@ -166,6 +166,16 @@ class EndToEndTests(QuietAuditMixin, unittest.TestCase):
         self.assertEqual(self.run_ticket()["outcome"], "blocked_by_guardrail")
         self.assertIn("builder blocked_by_guardrail", self.flagged_for_a_human()[0])
 
+    def test_a_full_run_works_when_only_the_tester_is_on_1_0(self):
+        import contract
+        saved = dict(contract.CONTRACT_VERSIONS)
+        contract.CONTRACT_VERSIONS["tester"] = "1.0"
+        try:
+            self.assertEqual(self.run_ticket()["outcome"], "done")
+        finally:
+            contract.CONTRACT_VERSIONS.clear()
+            contract.CONTRACT_VERSIONS.update(saved)
+
     def test_a_tester_that_is_blocked_stops_the_run(self):
         def blocked(task, repo_path, config, behavior="normal"):
             from contract import make_error
