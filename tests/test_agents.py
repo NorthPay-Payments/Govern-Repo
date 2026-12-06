@@ -5,10 +5,12 @@ import tempfile
 import unittest
 
 import sandbox
+from adapters.planner import PlannerAdapter
 from agents import builder, planner, tester
 from contract import find_artifact, make_task, validate_result
 
 SPEC = {"id": "NP-101", "title": "Add refunds", "acceptance": ["Reject zero"]}
+TICKET = {"ticket_id": "NP-101", "title": "Add refunds", "description": "Merchants need refunds."}
 REF = {"branch": "feature/np-101", "base": "main"}
 CONSTRAINTS = {"max_iterations": 3, "no_new_dependencies": True, "allowed_paths": ["app.py"]}
 BUDGET = {"max_tokens": 4000, "max_seconds": 60}
@@ -53,7 +55,8 @@ class FakeAgentTests(unittest.TestCase):
         sandbox.destroy_workspace(self.repo)
 
     def task(self, agent, repair=None, spec=SPEC, ref=REF):
-        return make_task("run-1", "t-1", agent, "NP-101", spec, ref, CONSTRAINTS, BUDGET, repair)
+        return make_task("run-1", "t-1", agent, "NP-101", spec, ref, CONSTRAINTS, BUDGET, repair,
+                         ticket=TICKET)
 
     def build(self, repair=None, behavior="normal", config=None, spec=SPEC):
         task = self.task("builder", repair, spec)
@@ -78,11 +81,12 @@ class FakeAgentTests(unittest.TestCase):
 
 
     # ---------------- Planner ----------------
-    def test_planner_result_is_valid_and_has_a_task_spec(self):
+    def test_planner_result_is_valid_and_has_builder_tasks(self):
         task = self.task("planner")
-        result = planner.run(task, self.repo, {})
+        result = PlannerAdapter(planner.run_native).run(task, self.repo, {})
         validate_result(result, task)
-        self.assertTrue(result["outputs"]["task_spec"]["acceptance"])
+        self.assertTrue(result["outputs"]["builder_tasks"])
+        self.assertTrue(result["outputs"]["builder_tasks"][0]["task_spec"]["acceptance"])
 
     # ---------------- Builder ----------------
     def test_builder_success_returns_diff_and_an_honest_check_report(self):
