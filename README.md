@@ -29,7 +29,7 @@ Trusted config (`orchestrator.make_config`) carries what the envelope may not:
 the recorded approval, the check commands, the approved dependencies, and the base commit.
 Agents are `run(task, repo_path, config)`.
 
-## Contract rules we enforce
+## Contract rules we enforce 
 
 - errors are `{code, message}` objects; a succeeded result has none, any other Builder result needs one
 - a succeeded Builder result needs a branch, a full 40-character commit, a `diff` and a `check_report`
@@ -44,9 +44,21 @@ Agents are `run(task, repo_path, config)`.
 - a succeeded Tester result needs `test_report` and `defect_list`, no critical/high defects;
   a failed result with defects must start with `defects_found`
 
+## Contract freeze (Tester)
+
+The Tester contract freezes at v1.0 at the end of Sprint 1; after that, changes need an RFC and an ADR on
+both sides. What is frozen, what is not, and the freeze-day checklist are in `docs/contract-freeze.md`
+(decision: `docs/adr/0001-freeze-tester-contract.md`; templates: `docs/rfc/`, `docs/adr/TEMPLATE.md`).
+
+- Each agent has its own version in `contract.CONTRACT_VERSIONS`; results echo the version of their task.
+- `tests/frozen/tester_contract.json` is the lock. `python -m tests.update_frozen_snapshot` regenerates it,
+  and should be run only for the freeze itself or an approved RFC and ADR.
+- Team 3's sample messages (`tests/fixtures/tester/`) are checked against our validators and `route_tester`.
+
+
 ## Files
 
-    contract.py       message format (v0.1) + strict validation
+    contract.py       message format (per-agent versions) + strict validation + frozen Tester surface
     agents/           planner.py, builder.py, tester.py (Teams 1-3 replace these)
     orchestrator.py   the manager: routing, retries, timeouts, validation, trusted config
     sandbox.py        tool gateway: git repo copy, clones, patches, run check commands
@@ -54,7 +66,10 @@ Agents are `run(task, repo_path, config)`.
     human_gate.py     the two approval gates (who, when, why) -> returns the decision
     audit.py          append-only audit log
     run_demo.py       evaluation harness / report card
-    tests/            contract, guardrail, agent, and orchestrator tests
+    tests/            contract, guardrail, agent, orchestrator, and frozen-contract tests
+    tests/fixtures/tester/   Team 3's sample messages (drift detectors)
+    tests/frozen/            the agreed Tester contract snapshot (the lock)
+    docs/             contract-freeze.md, ADRs, RFC template
 
 ## Swapping in a real agent
 
