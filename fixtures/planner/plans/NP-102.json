@@ -1,0 +1,190 @@
+{
+  "ticket_id": "NP-102",
+  "summary": "Accept an Idempotency-Key header on POST /payments so retries return the original payment and never create duplicates.",
+  "assumptions": [
+    "Key is optional for backwards compatibility",
+    "Keys are retained for 24 hours",
+    "Keys are scoped per merchant"
+  ],
+  "epics": [
+    {
+      "id": "E1",
+      "title": "Idempotent payment creation",
+      "goal": "A retried create-payment request can never create a duplicate payment.",
+      "stories": [
+        {
+          "id": "S1.1",
+          "title": "Replay a request with the same key",
+          "text": "As a merchant, I want to retry POST /payments with the same Idempotency-Key so that a network timeout never charges my customer twice.",
+          "acceptance": [
+            "WHEN POST /payments is repeated with the same Idempotency-Key and identical body, THE SYSTEM SHALL return the original payment with the original status code and create no new payment",
+            "WHEN POST /payments is sent without an Idempotency-Key, THE SYSTEM SHALL behave as it does today",
+            "IF the Idempotency-Key is longer than 255 characters, THEN THE SYSTEM SHALL return 400"
+          ],
+          "points": 5,
+          "points_rationale": "New header handling, key store and response replay; core logic of the ticket.",
+          "tasks": [
+            {
+              "id": "T1.1.1",
+              "title": "Add idempotency key store keyed by (merchant_id, key)",
+              "description": "",
+              "test": "Unit tests for put/get and per-merchant scoping",
+              "paths": [
+                "app/store.py"
+              ],
+              "depends_on": []
+            },
+            {
+              "id": "T1.1.2",
+              "title": "Read Idempotency-Key header and replay stored response",
+              "description": "",
+              "test": "API test: two identical POSTs give one payment and equal bodies",
+              "paths": [
+                "app/main.py",
+                "tests/test_idempotency.py"
+              ],
+              "depends_on": [
+                "T1.1.1"
+              ]
+            }
+          ],
+          "depends_on": [],
+          "covers": [
+            "G1",
+            "C2"
+          ]
+        },
+        {
+          "id": "S1.2",
+          "title": "Reject key reuse with a different body",
+          "text": "As a merchant, I want a clear error if I reuse a key for a different request so that bugs in my integration are caught early.",
+          "acceptance": [
+            "IF a request reuses an Idempotency-Key with a different body, THEN THE SYSTEM SHALL return 422 with error code idempotency_key_reused",
+            "THE SYSTEM SHALL compare requests using a SHA-256 hash of the canonical JSON body"
+          ],
+          "points": 2,
+          "points_rationale": "Small addition to S1.1: store a body hash and compare.",
+          "tasks": [
+            {
+              "id": "T1.2.1",
+              "title": "Store request hash with key and compare on reuse",
+              "description": "",
+              "test": "API test: same key, different amount -> 422",
+              "paths": [
+                "app/main.py",
+                "tests/test_idempotency.py"
+              ],
+              "depends_on": []
+            }
+          ],
+          "depends_on": [
+            "S1.1"
+          ],
+          "covers": [
+            "C3"
+          ]
+        },
+        {
+          "id": "S1.3",
+          "title": "Safe under concurrent retries",
+          "text": "As a merchant, I want simultaneous retries to be safe so that a burst of retries still creates exactly one payment.",
+          "acceptance": [
+            "WHEN 10 concurrent requests share one Idempotency-Key, THE SYSTEM SHALL create exactly 1 payment",
+            "WHILE the first request with a key is still processing, THE SYSTEM SHALL answer other requests with that key with 409 and a Retry-After header"
+          ],
+          "points": 5,
+          "points_rationale": "Concurrency is hard to test and easy to get wrong; needs locking design.",
+          "tasks": [
+            {
+              "id": "T1.3.1",
+              "title": "Add in-flight lock per (merchant_id, key)",
+              "description": "",
+              "test": "Threaded test with 10 concurrent posts asserts one payment",
+              "paths": [
+                "app/store.py",
+                "app/main.py"
+              ],
+              "depends_on": []
+            },
+            {
+              "id": "T1.3.2",
+              "title": "Return 409 + Retry-After while in flight",
+              "description": "",
+              "test": "Test with a slowed handler observes 409",
+              "paths": [
+                "app/main.py"
+              ],
+              "depends_on": [
+                "T1.3.1"
+              ]
+            }
+          ],
+          "depends_on": [
+            "S1.1"
+          ],
+          "covers": [
+            "C1"
+          ]
+        },
+        {
+          "id": "S1.4",
+          "title": "Expire old keys",
+          "text": "As an operator, I want idempotency keys to expire after 24 hours so that storage does not grow forever.",
+          "acceptance": [
+            "WHEN a key is older than 24 hours, THE SYSTEM SHALL treat a new request with that key as a new request"
+          ],
+          "points": 2,
+          "points_rationale": "Timestamp plus a cleanup check; clock can be injected for tests.",
+          "tasks": [
+            {
+              "id": "T1.4.1",
+              "title": "Store created_at and ignore expired keys",
+              "description": "",
+              "test": "Test with injected clock at 23h59m and 24h01m",
+              "paths": [
+                "app/store.py",
+                "tests/test_idempotency.py"
+              ],
+              "depends_on": []
+            }
+          ],
+          "depends_on": [
+            "S1.1"
+          ],
+          "covers": [
+            "G1"
+          ]
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "description": "Race between two first requests creates duplicates",
+      "likelihood": "medium",
+      "impact": "high",
+      "mitigation": "Atomic insert-if-absent and the S1.3 concurrency test"
+    },
+    {
+      "id": "R2",
+      "description": "In-memory store loses keys on restart",
+      "likelihood": "high",
+      "impact": "medium",
+      "mitigation": "Document limitation; move to persistent store with payments"
+    },
+    {
+      "id": "R3",
+      "description": "Storing request bodies could capture sensitive data",
+      "likelihood": "low",
+      "impact": "high",
+      "mitigation": "Store only a hash of the body plus the response"
+    }
+  ],
+  "external_dependencies": [
+    "Team 4: decide whether refunds (NP-101) reuse this mechanism"
+  ],
+  "open_questions": [
+    "Should the key become mandatory after a deprecation period?"
+  ]
+}

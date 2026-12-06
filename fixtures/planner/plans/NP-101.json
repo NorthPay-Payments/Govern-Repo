@@ -1,0 +1,188 @@
+{
+  "ticket_id": "NP-101",
+  "summary": "Add partial refunds on captured payments, with exact money arithmetic and a refundable-balance rule enforced on every request.",
+  "assumptions": [
+    "Refunds use the original payment currency",
+    "No time limit on refunds until product confirms one",
+    "Money is migrated to integer minor units (cents) as part of this work"
+  ],
+  "epics": [
+    {
+      "id": "E1",
+      "title": "Partial refunds",
+      "goal": "Merchants can safely refund part or all of a captured payment without ever over-refunding.",
+      "stories": [
+        {
+          "id": "S1.1",
+          "title": "Exact money representation",
+          "text": "As a merchant, I want amounts stored exactly in minor units so that refund balances never drift because of floating-point rounding.",
+          "acceptance": [
+            "THE SYSTEM SHALL store payment, capture and refund amounts as integer minor units (amount_cents)",
+            "WHEN a payment of 10.10 is captured and refunded 10.00 then 0.10, THE SYSTEM SHALL report a refundable balance of exactly 0",
+            "IF a request amount has more than 2 decimal places, THEN THE SYSTEM SHALL return 422"
+          ],
+          "points": 3,
+          "points_rationale": "Small model change plus conversion at the API edge; touches every endpoint.",
+          "tasks": [
+            {
+              "id": "T1.1.1",
+              "title": "Replace float amounts with integer cents in models and store",
+              "description": "",
+              "test": "Unit tests for conversion and the 10.10 rounding case",
+              "paths": [
+                "app/main.py",
+                "app/store.py"
+              ],
+              "depends_on": []
+            },
+            {
+              "id": "T1.1.2",
+              "title": "Validate request amounts (max 2 decimals, > 0)",
+              "description": "",
+              "test": "Parametrised tests for 0, negative, 3-decimal and valid amounts",
+              "paths": [
+                "app/main.py",
+                "tests/test_payments.py"
+              ],
+              "depends_on": [
+                "T1.1.1"
+              ]
+            }
+          ],
+          "depends_on": [],
+          "covers": [
+            "C2"
+          ]
+        },
+        {
+          "id": "S1.2",
+          "title": "Create a partial refund",
+          "text": "As a merchant, I want to refund part of a captured payment so that I can return money for a partially returned order.",
+          "acceptance": [
+            "WHEN POST /payments/{id}/refunds is called with an amount <= the refundable balance, THE SYSTEM SHALL create the refund and return 201 with refund_id and remaining_refundable",
+            "IF the refund amount exceeds captured_amount minus earlier refunds, THEN THE SYSTEM SHALL return 422 and create no refund",
+            "WHEN the refund amount equals the refundable balance exactly, THE SYSTEM SHALL accept it and set payment status to \"refunded\"",
+            "IF the payment is not captured, THEN THE SYSTEM SHALL return 409",
+            "IF the payment id does not exist, THEN THE SYSTEM SHALL return 404"
+          ],
+          "points": 5,
+          "points_rationale": "New endpoint, refund store and balance rule with boundary cases; similar size to capture.",
+          "tasks": [
+            {
+              "id": "T1.2.1",
+              "title": "Add refunds store and Refund model",
+              "description": "",
+              "test": "Unit test: refunds are linked to a payment and summed correctly",
+              "paths": [
+                "app/store.py",
+                "app/main.py"
+              ],
+              "depends_on": []
+            },
+            {
+              "id": "T1.2.2",
+              "title": "Implement POST /payments/{id}/refunds with balance rule",
+              "description": "",
+              "test": "API tests for 201, 404, 409 and 422 responses",
+              "paths": [
+                "app/main.py"
+              ],
+              "depends_on": [
+                "T1.2.1"
+              ]
+            },
+            {
+              "id": "T1.2.3",
+              "title": "Boundary tests: exact balance, balance + 1 cent, many small refunds",
+              "description": "",
+              "test": "Tests fail on an off-by-one in the balance check",
+              "paths": [
+                "tests/test_refunds.py"
+              ],
+              "depends_on": [
+                "T1.2.2"
+              ]
+            }
+          ],
+          "depends_on": [
+            "S1.1"
+          ],
+          "covers": [
+            "G1",
+            "G2",
+            "C1",
+            "C3"
+          ]
+        },
+        {
+          "id": "S1.3",
+          "title": "Refunds visible on the payment",
+          "text": "As a merchant, I want GET /payments/{id} to show refunds so that I can reconcile what was returned.",
+          "acceptance": [
+            "WHEN GET /payments/{id} is called, THE SYSTEM SHALL return refunded_amount and a refunds list with id, amount and created_at",
+            "THE SYSTEM SHALL keep refunded_amount equal to the sum of refund amounts"
+          ],
+          "points": 2,
+          "points_rationale": "Read-only response change over data S1.2 already stores.",
+          "tasks": [
+            {
+              "id": "T1.3.1",
+              "title": "Extend payment response with refunds and refunded_amount",
+              "description": "",
+              "test": "API test after two refunds checks list and sum",
+              "paths": [
+                "app/main.py",
+                "tests/test_refunds.py"
+              ],
+              "depends_on": []
+            }
+          ],
+          "depends_on": [
+            "S1.2"
+          ],
+          "covers": [
+            "G2"
+          ]
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "description": "Rounding errors if money stays as float",
+      "likelihood": "high",
+      "impact": "high",
+      "mitigation": "S1.1 migrates to integer cents before refunds are built"
+    },
+    {
+      "id": "R2",
+      "description": "Concurrent refunds could both pass the balance check and over-refund",
+      "likelihood": "medium",
+      "impact": "high",
+      "mitigation": "Check and insert under a per-payment lock; add a concurrency test"
+    },
+    {
+      "id": "R3",
+      "description": "Retried refund requests could double-refund",
+      "likelihood": "medium",
+      "impact": "high",
+      "mitigation": "Reuse the NP-102 idempotency mechanism for refunds"
+    },
+    {
+      "id": "R4",
+      "description": "Changing amount fields breaks existing clients",
+      "likelihood": "medium",
+      "impact": "medium",
+      "mitigation": "Keep accepting decimal amounts at the API edge; convert internally"
+    }
+  ],
+  "external_dependencies": [
+    "Team 3 Tester: boundary tests from these acceptance criteria",
+    "NP-103 will add audit entries on top of this refund flow"
+  ],
+  "open_questions": [
+    "Is there a refund time limit (e.g. 90 days)?",
+    "Should refunds require an idempotency key like payments (NP-102)?"
+  ]
+}

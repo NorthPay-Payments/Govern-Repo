@@ -1,0 +1,113 @@
+{
+  "ticket_id": "NP-104",
+  "summary": "Deliver HMAC-signed webhooks for payment events with capped exponential-backoff retries.",
+  "assumptions": [
+    "Events in scope: payment.created, payment.captured, refund.created",
+    "5 attempts with exponential backoff",
+    "One secret per merchant"
+  ],
+  "epics": [
+    {
+      "id": "E1",
+      "title": "Signed webhook delivery",
+      "goal": "Merchants reliably receive payment events they can verify came from NorthPay.",
+      "stories": [
+        {
+          "id": "S1.1",
+          "title": "Sign webhook payloads",
+          "text": "As a merchant, I want each webhook signed with my secret so that I can verify it came from NorthPay.",
+          "acceptance": [
+            "THE SYSTEM SHALL send header NorthPay-Signature with t=<timestamp>,v1=<HMAC-SHA256 of timestamp.body>",
+            "THE SYSTEM SHALL exclude webhook_secret from all log output"
+          ],
+          "points": 3,
+          "points_rationale": "Well-known HMAC pattern; mostly tests against fixed vectors.",
+          "tasks": [
+            {
+              "id": "T1.1.1",
+              "title": "Implement signer with fixed test vectors",
+              "description": "",
+              "test": "Unit test with known secret/body/timestamp -> known signature",
+              "paths": [
+                "app/webhooks.py",
+                "tests/test_webhooks.py"
+              ],
+              "depends_on": []
+            }
+          ],
+          "depends_on": [],
+          "covers": [
+            "G1",
+            "C1",
+            "C3"
+          ]
+        },
+        {
+          "id": "S1.2",
+          "title": "Deliver events with retries",
+          "text": "As a merchant, I want failed deliveries retried so that a short outage on my side does not lose events.",
+          "acceptance": [
+            "IF delivery returns a non-2xx status or times out after 5 seconds, THEN THE SYSTEM SHALL retry with exponential backoff up to 5 attempts",
+            "WHEN all 5 attempts fail, THE SYSTEM SHALL mark the event failed and keep it for manual replay"
+          ],
+          "points": 5,
+          "points_rationale": "Async delivery, backoff and failure states; needs a fake receiver.",
+          "tasks": [
+            {
+              "id": "T1.2.1",
+              "title": "Add outbound event queue and worker",
+              "description": "",
+              "test": "Test with fake receiver that fails twice then succeeds",
+              "paths": [
+                "app/webhooks.py"
+              ],
+              "depends_on": []
+            },
+            {
+              "id": "T1.2.2",
+              "title": "Backoff schedule and failed state",
+              "description": "",
+              "test": "Test with injected clock checks delays and final failed status",
+              "paths": [
+                "app/webhooks.py",
+                "tests/test_webhooks.py"
+              ],
+              "depends_on": [
+                "T1.2.1"
+              ]
+            }
+          ],
+          "depends_on": [
+            "S1.1"
+          ],
+          "covers": [
+            "G2",
+            "C2"
+          ]
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "description": "Outbound HTTP from sandbox may be blocked",
+      "likelihood": "medium",
+      "impact": "medium",
+      "mitigation": "Use a local fake receiver in tests"
+    },
+    {
+      "id": "R2",
+      "description": "Replay attacks with captured webhooks",
+      "likelihood": "medium",
+      "impact": "high",
+      "mitigation": "Timestamp in signature; document 5-minute tolerance for receivers"
+    }
+  ],
+  "external_dependencies": [
+    "Team 4 sandbox must allow a local webhook receiver"
+  ],
+  "open_questions": [
+    "Which events are in scope?"
+  ]
+}

@@ -1,0 +1,211 @@
+{
+  "ticket_id": "NP-103",
+  "summary": "Append an audit entry for every refund and hold refunds over $500 until a second, different approver approves them.",
+  "assumptions": [
+    "Threshold is per refund, in USD",
+    "NP-101 refunds exist first",
+    "Approver identity comes from the authenticated API key's user"
+  ],
+  "epics": [
+    {
+      "id": "E1",
+      "title": "Refund audit log",
+      "goal": "Every refund action is recorded in an append-only log auditors can trust.",
+      "stories": [
+        {
+          "id": "S1.1",
+          "title": "Audit entry for every refund",
+          "text": "As a compliance officer, I want an audit entry for every refund so that I can prove who refunded what and when.",
+          "acceptance": [
+            "WHEN a refund is created, approved or rejected, THE SYSTEM SHALL append an audit entry with event, refund_id, payment_id, amount_cents, actor and timestamp",
+            "THE SYSTEM SHALL exclude card_token, card numbers and API keys from every audit entry",
+            "IF a client tries to update or delete an audit entry, THEN THE SYSTEM SHALL return 405 (the log is append-only)",
+            "IF writing the audit entry fails, THEN THE SYSTEM SHALL not commit the refund and SHALL return 500"
+          ],
+          "points": 3,
+          "points_rationale": "One new store and hooks in the refund flow; failure path adds some work.",
+          "tasks": [
+            {
+              "id": "T1.1.1",
+              "title": "Add append-only audit log store",
+              "description": "",
+              "test": "Unit test: entries can be appended and read, not updated or deleted",
+              "paths": [
+                "app/audit.py"
+              ],
+              "depends_on": []
+            },
+            {
+              "id": "T1.1.2",
+              "title": "Write audit entries in the refund flow",
+              "description": "",
+              "test": "API test checks entry fields; test that no card data appears",
+              "paths": [
+                "app/main.py",
+                "tests/test_audit.py"
+              ],
+              "depends_on": [
+                "T1.1.1"
+              ]
+            }
+          ],
+          "depends_on": [],
+          "covers": [
+            "G1",
+            "C1",
+            "C2"
+          ]
+        },
+        {
+          "id": "S1.2",
+          "title": "Read the audit trail",
+          "text": "As a compliance officer, I want to list audit entries for a payment so that I can review its refund history.",
+          "acceptance": [
+            "WHEN GET /payments/{id}/audit is called, THE SYSTEM SHALL return entries in the order they were written"
+          ],
+          "points": 2,
+          "points_rationale": "Simple read endpoint over the S1.1 store.",
+          "tasks": [
+            {
+              "id": "T1.2.1",
+              "title": "Add GET /payments/{id}/audit",
+              "description": "",
+              "test": "API test after 3 refund events returns 3 ordered entries",
+              "paths": [
+                "app/main.py",
+                "tests/test_audit.py"
+              ],
+              "depends_on": []
+            }
+          ],
+          "depends_on": [
+            "S1.1"
+          ],
+          "covers": [
+            "G1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "title": "Second approver for large refunds",
+      "goal": "Refunds over $500 cannot move money without a second person approving.",
+      "stories": [
+        {
+          "id": "S2.1",
+          "title": "Hold large refunds for approval",
+          "text": "As a risk manager, I want refunds over $500 held as pending_approval so that one person cannot move large amounts alone.",
+          "acceptance": [
+            "IF a refund amount is greater than 50000 cents, THEN THE SYSTEM SHALL create it with status pending_approval and not reduce the refundable balance",
+            "WHEN a refund amount is exactly 50000 cents, THE SYSTEM SHALL complete it without approval",
+            "WHEN a refund amount is 50001 cents, THE SYSTEM SHALL require approval"
+          ],
+          "points": 3,
+          "points_rationale": "Status field and threshold branch; boundary tests are the main work.",
+          "tasks": [
+            {
+              "id": "T2.1.1",
+              "title": "Add refund status and threshold rule",
+              "description": "",
+              "test": "Boundary tests at 50000 and 50001 cents",
+              "paths": [
+                "app/main.py",
+                "tests/test_refund_approval.py"
+              ],
+              "depends_on": []
+            }
+          ],
+          "depends_on": [],
+          "covers": [
+            "G2",
+            "C3"
+          ]
+        },
+        {
+          "id": "S2.2",
+          "title": "Second approver approves or rejects",
+          "text": "As an approver, I want to approve or reject a pending refund so that large refunds get a second check.",
+          "acceptance": [
+            "WHEN POST /refunds/{id}/approve is called by a user other than the requester, THE SYSTEM SHALL complete the refund and record the approver",
+            "IF the requester tries to approve their own refund, THEN THE SYSTEM SHALL return 403",
+            "WHEN POST /refunds/{id}/reject is called, THE SYSTEM SHALL mark the refund rejected and leave the balance unchanged"
+          ],
+          "points": 5,
+          "points_rationale": "Two endpoints, identity checks and state transitions with audit hooks.",
+          "tasks": [
+            {
+              "id": "T2.2.1",
+              "title": "Add approve and reject endpoints with state checks",
+              "description": "",
+              "test": "API tests for approve, reject, self-approval 403, double-approve 409",
+              "paths": [
+                "app/main.py",
+                "tests/test_refund_approval.py"
+              ],
+              "depends_on": []
+            },
+            {
+              "id": "T2.2.2",
+              "title": "Audit entries for approve/reject",
+              "description": "",
+              "test": "Test: approval writes actor and approver to the audit log",
+              "paths": [
+                "app/main.py",
+                "tests/test_audit.py"
+              ],
+              "depends_on": [
+                "T2.2.1"
+              ]
+            }
+          ],
+          "depends_on": [
+            "S2.1",
+            "S1.1"
+          ],
+          "covers": [
+            "G2"
+          ]
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "description": "Audit entries leak card data",
+      "likelihood": "medium",
+      "impact": "high",
+      "mitigation": "Allow-list audit fields; test asserts no card_token or digits sequences"
+    },
+    {
+      "id": "R2",
+      "description": "Threshold ambiguity (per refund vs cumulative) fails compliance review",
+      "likelihood": "medium",
+      "impact": "high",
+      "mitigation": "Raise as open question at plan approval"
+    },
+    {
+      "id": "R3",
+      "description": "Approver identity is weak with shared API keys",
+      "likelihood": "high",
+      "impact": "high",
+      "mitigation": "Escalate: needs per-user credentials from Team 4 / product"
+    },
+    {
+      "id": "R4",
+      "description": "Depends on NP-101 refunds landing first",
+      "likelihood": "high",
+      "impact": "medium",
+      "mitigation": "Sequence after NP-101; build against a mocked refund flow meanwhile"
+    }
+  ],
+  "external_dependencies": [
+    "NP-101 refund endpoint",
+    "Per-user identity for approvers"
+  ],
+  "open_questions": [
+    "Is the $500 threshold per refund or cumulative per payment?",
+    "Who may act as second approver?"
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "ticket_id": "NP-105",
+  "summary": "Add a void endpoint for authorized payments and block capture after void.",
+  "assumptions": [
+    "Void has no partial amount"
+  ],
+  "epics": [
+    {
+      "id": "E1",
+      "title": "Void authorized payments",
+      "goal": "Cancel before capture.",
+      "stories": [
+        {
+          "id": "S1.1",
+          "title": "Void an authorized payment",
+          "text": "As a merchant, I want to void an authorized payment so that the customer is not charged.",
+          "acceptance": [
+            "WHEN POST /payments/{id}/void is called on an authorized payment, THE SYSTEM SHALL return 200 with status \"voided\"",
+            "IF the payment is captured or already voided, THEN THE SYSTEM SHALL return 409",
+            "IF the payment id does not exist, THEN THE SYSTEM SHALL return 404",
+            "IF capture is attempted on a voided payment, THEN THE SYSTEM SHALL return 409"
+          ],
+          "points": 3,
+          "points_rationale": "Small state transition on an existing model plus guard in capture.",
+          "tasks": [
+            {
+              "id": "T1.1.1",
+              "title": "Add void endpoint and voided status",
+              "description": "",
+              "test": "API tests for 200, 404, 409",
+              "paths": [
+                "app/main.py",
+                "tests/test_void.py"
+              ],
+              "depends_on": []
+            },
+            {
+              "id": "T1.1.2",
+              "title": "Block capture of voided payments",
+              "description": "",
+              "test": "API test: capture after void returns 409",
+              "paths": [
+                "app/main.py"
+              ],
+              "depends_on": [
+                "T1.1.1"
+              ]
+            }
+          ],
+          "depends_on": [],
+          "covers": [
+            "G1",
+            "C1",
+            "C2"
+          ]
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "description": "Race between capture and void",
+      "likelihood": "low",
+      "impact": "high",
+      "mitigation": "Per-payment lock"
+    }
+  ],
+  "external_dependencies": [],
+  "open_questions": []
+}

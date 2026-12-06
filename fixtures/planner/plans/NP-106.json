@@ -1,0 +1,57 @@
+{
+  "ticket_id": "NP-106",
+  "summary": "Add a paginated, merchant-scoped payment list.",
+  "assumptions": [
+    "Default limit 20, maximum 100"
+  ],
+  "epics": [
+    {
+      "id": "E1",
+      "title": "List payments",
+      "goal": "Merchants can browse their payments.",
+      "stories": [
+        {
+          "id": "S1.1",
+          "title": "Paginated merchant payment list",
+          "text": "As a merchant, I want to list my payments page by page so that I can reconcile them.",
+          "acceptance": [
+            "WHEN GET /payments is called, THE SYSTEM SHALL return only the caller's merchant_id payments, newest first by created_at",
+            "WHEN more results exist, THE SYSTEM SHALL include next_cursor in the response",
+            "IF limit is below 1 or above 100, THEN THE SYSTEM SHALL return 400"
+          ],
+          "points": 3,
+          "points_rationale": "Read-only endpoint; cursor logic and scoping tests are the main work.",
+          "tasks": [
+            {
+              "id": "T1.1.1",
+              "title": "Implement GET /payments with limit and cursor",
+              "description": "",
+              "test": "API tests for ordering, next_cursor and 400 on bad limit",
+              "paths": [
+                "app/main.py",
+                "tests/test_list.py"
+              ],
+              "depends_on": []
+            }
+          ],
+          "depends_on": [],
+          "covers": [
+            "G1",
+            "C1"
+          ]
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "description": "Data leak across merchants",
+      "likelihood": "low",
+      "impact": "high",
+      "mitigation": "Scope every query by merchant_id"
+    }
+  ],
+  "external_dependencies": [],
+  "open_questions": []
+}
