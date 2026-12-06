@@ -1,18 +1,12 @@
 """
 THE CONTRACT: the shared message format.
 
-Shape follows Team 2's schemas and BUILDER_CONTRACT.md (Contract v0.1) and the
-assignment's Appendix B. Like theirs, it is STRICT: unknown fields are rejected,
-so a typo or an extra field fails loudly instead of being silently ignored.
-
 Errors are objects {code, message} (Team 1 and Team 2's doc agree on this).
 FREEZE (see docs/contract-freeze.md): each agent has its OWN version in CONTRACT_VERSIONS, so the
 Tester can freeze at "1.0" while the Planner and Builder stay at "0.1". The parts marked
 "TESTER CONTRACT" below are covered by tests/frozen/tester_contract.json: after the freeze,
 changing them needs an RFC and an ADR on both sides (Team 3 and Team 4).
 
-NOTE: `repair_context` (the Tester's defects sent back to the Builder) is OUR
-optional field. Team 2's BUILDER_CONTRACT.md does not list it yet: ask them to add it.
 """
 import copy
 import re

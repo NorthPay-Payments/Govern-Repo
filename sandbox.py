@@ -1,4 +1,13 @@
+"""
+TOOL GATEWAY (manager side): the only code that touches the NorthPay repo.
 
+It needs a real git repo with a 'main'
+branch, clones it into a throwaway workspace, and hands back a PATCH FILE and a
+CHECK REPORT. The manager then applies the patch to its own clean clone for
+testing and review.
+
+The repo you give us is never modified: we copy it first.
+"""
 import os
 import re
 import shlex
