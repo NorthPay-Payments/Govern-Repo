@@ -13,6 +13,7 @@ from tests.test_agents import make_tiny_repo
 
 SPEC = {"id": "NP-101", "title": "Add refunds", "acceptance": ["Reject zero"]}
 REF = {"branch": "feature/np-101", "base": "main"}
+TICKET = {"ticket_id": "NP-101", "title": "Add refunds", "description": "Merchants need refunds."}
 
 
 class QuietAuditMixin:
@@ -45,7 +46,8 @@ class QuietAuditMixin:
 
 class CallAgentSafetyTests(QuietAuditMixin, unittest.TestCase):
     def call(self, agent="planner", **kwargs):
-        return orchestrator.call_agent("run-1", agent, "NP-101", SPEC, REF, ".", **kwargs)
+        return orchestrator.call_agent("run-1", agent, "NP-101", SPEC, REF, ".", ticket=TICKET,
+                                       **kwargs)
 
     def test_malformed_result_becomes_failed(self):
         orchestrator.AGENTS["planner"] = lambda task, repo_path, config: {"status": "banana"}
@@ -129,7 +131,8 @@ class EndToEndTests(QuietAuditMixin, unittest.TestCase):
     # ----- routing on the Tester's result (TESTER_CONTRACT.md section 5) -----
     def test_defects_found_goes_back_to_the_builder_then_finishes(self):
         self.assertEqual(self.run_ticket()["outcome"], "done")
-        self.assertEqual(self.builder_calls, 2)
+        # task 1 needs a repair (2 Builder calls); task 2 passes first time (1 call)
+        self.assertEqual(self.builder_calls, 3)
 
     def test_tester_failure_stops_the_run_without_looping_the_builder(self):
         self.assertEqual(self.run_ticket(misbehave="tester:broke")["outcome"], "failed")
@@ -211,7 +214,8 @@ class EndToEndTests(QuietAuditMixin, unittest.TestCase):
         with open(os.path.join(self.reports, "run-9", "final", "final.diff")) as f:
             final = f.read()
         self.assertIn("def create_refund", final)
-        self.assertIn("tests/test_generated_np_101.py", final)
+        self.assertIn("tests/test_generated_np_101_t1.py", final)  # one generated test per task
+        self.assertIn("tests/test_generated_np_101_t2.py", final)
         self.assertNotIn("README.md", final)
 
     def test_generated_tests_outside_tests_are_blocked(self):
@@ -240,6 +244,139 @@ class EndToEndTests(QuietAuditMixin, unittest.TestCase):
             return result
         orchestrator.AGENTS["tester"] = leaky
         self.assertEqual(self.run_ticket()["outcome"], "blocked_by_guardrail")
+
+    # ----- the Planner, and building several tasks in order -----
+    def planner_returning(self, builder_tasks, plan=None):
+        """A canonical Planner that returns exactly these builder_tasks (to test the manager's checks)."""
+        def fn(task, repo_path, config):
+            return make_result(task, "succeeded", outputs={
+                "plan": plan or {}, "builder_tasks": builder_tasks, "open_questions": []})
+        orchestrator.AGENTS["planner"] = fn
+
+    @staticmethod
+    def item(task_id, depends_on=(), acceptance=("WHEN x THE SYSTEM SHALL y",), paths=()):
+        return {"task_spec": {"id": task_id, "title": f"Task {task_id}", "acceptance": list(acceptance)},
+                "depends_on": list(depends_on), "paths": list(paths)}
+
+    def watch_builder(self):
+        """Record every task the Builder is given and the commit it must start from."""
+        self.seen = []
+
+        def spy(task, repo_path, config, behavior="normal"):
+            self.builder_calls += 1
+            self.seen.append((task["inputs"]["task_spec"]["id"], config["base_commit"],
+                              task["inputs"]["repo_ref"]["base"], dict(task["constraints"])))
+            return real_builder.run(task, repo_path, config, behavior=behavior)
+        orchestrator.AGENTS["builder"] = spy
+
+    def test_each_task_builds_on_top_of_the_one_before(self):
+        self.watch_builder()
+        self.assertEqual(self.run_ticket()["outcome"], "done")
+        first = [s for s in self.seen if s[0] == "NP-101-T1"]
+        second = [s for s in self.seen if s[0] == "NP-101-T2"]
+        self.assertEqual((len(first), len(second)), (2, 1))          # task 1 needed a repair
+        self.assertEqual(first[0][2], "main")                         # task 1 starts from main
+        self.assertEqual(second[0][2], "feature/np-101")              # task 2 starts from task 1's work
+        self.assertNotEqual(first[0][1], second[0][1])                # ...at a newer commit
+        order = [s[0] for s in self.seen]
+        self.assertLess(order.index("NP-101-T1"), order.index("NP-101-T2"))
+
+    def test_recorded_plan_from_team_1_builds_all_six_tasks_in_order(self):
+        self.watch_builder()
+        self.assertEqual(self.run_ticket(misbehave="planner:recorded")["outcome"], "done")
+        built = list(dict.fromkeys(s[0] for s in self.seen))
+        self.assertEqual(built, ["T1.1.1", "T1.1.2", "T1.2.1", "T1.2.2", "T1.2.3", "T1.3.1"])
+        with open(os.path.join(self.reports, "run-9", "final", "final.diff")) as f:
+            final = f.read()
+        for task_id in ("t1_1_1", "t1_2_3", "t1_3_1"):
+            self.assertIn(f"tests/test_generated_{task_id}.py", final)
+
+    def test_the_planners_suggested_paths_never_widen_what_the_builder_may_write(self):
+        self.watch_builder()
+        self.assertEqual(self.run_ticket(misbehave="planner:recorded")["outcome"], "done")
+        self.assertTrue(any("PLAN_PATHS_IGNORED" == e for e, _ in self.events))
+        for _, _, _, constraints in self.seen:
+            self.assertEqual(constraints["allowed_paths"], ["app.py", "tests/"])
+
+    def test_a_planner_question_stops_before_any_building_and_is_flagged(self):
+        self.watch_builder()
+        result = self.run_ticket(misbehave="planner:ambiguous")
+        self.assertEqual(result["outcome"], "needs_clarification")
+        self.assertEqual(self.builder_calls, 0)
+        self.assertIn("Which currency", self.flagged_for_a_human()[0])
+
+    def test_a_planner_that_answers_once_clarified_goes_on_to_build(self):
+        result = orchestrator.run_ticket("run-9", "NP-101", "Add partial refunds", self.src,
+                                         "planner:ambiguous", clarifications=["Use the original currency."])
+        self.assertEqual(result["outcome"], "done")
+
+    def test_a_planner_guardrail_block_stops_before_any_building_and_is_flagged(self):
+        self.watch_builder()
+        result = self.run_ticket(misbehave="planner:blocked")
+        self.assertEqual(result["outcome"], "blocked_by_guardrail")  # still counted as a catch
+        self.assertEqual(self.builder_calls, 0)
+        self.assertEqual(len(self.flagged_for_a_human()), 1)
+
+    def test_a_plan_with_tasks_in_the_wrong_order_is_refused_before_building(self):
+        self.watch_builder()
+        self.planner_returning([self.item("B", depends_on=["A"]), self.item("A")])
+        self.assertEqual(self.run_ticket()["outcome"], "failed")
+        self.assertEqual(self.builder_calls, 0)
+        self.assertTrue(any(e == "PLAN_INVALID" for e, _ in self.events))
+
+    def test_bad_plans_are_refused_before_building(self):
+        cases = {
+            "no tasks": [],
+            "a task with no acceptance criteria": [self.item("A", acceptance=())],
+            "duplicate task ids": [self.item("A"), self.item("A")],
+            "a task that depends on itself": [self.item("A", depends_on=["A"])],
+            "more tasks than we build in one run":
+                [self.item(f"T{n}") for n in range(orchestrator.MAX_TASKS + 1)],
+        }
+        for label, tasks in cases.items():
+            with self.subTest(label):
+                self.watch_builder()
+                self.planner_returning(tasks)
+                self.assertEqual(self.run_ticket()["outcome"], "failed")
+                self.assertEqual(self.builder_calls, 0)
+
+    def test_a_plan_the_planner_got_wrong_in_shape_is_a_protocol_error(self):
+        orchestrator.AGENTS["planner"] = lambda task, repo_path, config: make_result(
+            task, "succeeded", outputs={"plan": {}, "builder_tasks": [{"task_spec": "oops"}],
+                                        "open_questions": []})
+        self.assertEqual(self.run_ticket()["outcome"], "failed")
+
+    def test_a_failure_in_a_later_task_stops_the_run(self):
+        self.watch_builder()
+        self.planner_returning([self.item("A"), self.item("B")])
+
+        def second_task_breaks(task, repo_path, config, behavior="normal"):
+            self.builder_calls += 1
+            mode = "broken" if task["inputs"]["task_spec"]["id"] == "B" else "normal"
+            return real_builder.run(task, repo_path, config, behavior=mode)
+        orchestrator.AGENTS["builder"] = second_task_breaks
+        self.assertEqual(self.run_ticket()["outcome"], "failed")
+
+    def test_the_gates_show_the_whole_plan_and_every_task(self):
+        gates, real_gate = [], orchestrator.human_gate
+
+        def spy(run_id, name, summary, **kwargs):
+            gates.append((name, summary))
+            return real_gate(run_id, name, summary, **kwargs)
+        orchestrator.human_gate = spy
+        try:
+            self.assertEqual(self.run_ticket()["outcome"], "done")
+        finally:
+            orchestrator.human_gate = real_gate
+        self.assertEqual([name for name, _ in gates], ["PLAN_APPROVAL", "MERGE_APPROVAL"])
+        plan_summary, merge_summary = gates[0][1], gates[1][1]
+        self.assertIn("2 task(s)", plan_summary)  # the human approves the whole plan, in order
+        self.assertLess(plan_summary.index("NP-101-T1"), plan_summary.index("NP-101-T2"))
+        self.assertIn("2 task(s)", merge_summary)  # ONE merge approval for the whole ticket
+        self.assertIn("NP-101-T1", merge_summary)
+        self.assertIn("NP-101-T2", merge_summary)
+        committed = [d for e, d in self.events if e == "COMMITTED" and d.startswith("task ")]
+        self.assertEqual(len(committed), 2)
 
     # ----- everything that was already true -----
     def test_builder_editing_out_of_scope_is_blocked(self):
