@@ -11,8 +11,14 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
 DEFECT = [{"id": "D1", "severity": "high", "description": "x"}]
 
 
+TICKET = {"ticket_id": "NP-101", "title": "Add partial refunds",
+          "description": "Merchants need to refund part of a captured payment."}
+
+
 def new_task(agent="builder", repair=None):
-    return make_task("run-1", "t-1", agent, "NP-101", SPEC, REF, CONSTRAINTS, BUDGET, repair)
+    # the ticket is only used by the Planner; the others read the task_spec
+    return make_task("run-1", "t-1", agent, "NP-101", SPEC, REF, CONSTRAINTS, BUDGET, repair,
+                     ticket=TICKET)
 
 
 def good_builder_result(task):
