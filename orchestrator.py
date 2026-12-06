@@ -1,5 +1,8 @@
 """
 THE MANAGER (Team 4's job). Routes work, retries, enforces guardrails,
+asks humans, logs everything. It never looks inside an agent: it sends a task
+envelope (plus trusted configuration) and reads the result envelope.
+
 """
 import itertools
 import os
@@ -71,6 +74,18 @@ def error_text(result):
 
 def first_code(result):
     return result["errors"][0]["code"] if result["errors"] else None
+
+
+def route_tester(result):
+    """TESTER CONTRACT section 5, as a pure function (so it can be tested against sample messages).
+    Returns 'commit', 'retry_builder', 'human', or 'stop'."""
+    if result["status"] == "succeeded":
+        return "commit"
+    if result["status"] == "failed" and first_code(result) == "defects_found":
+        return "retry_builder"
+    if result["status"] in NEEDS_A_HUMAN:
+        return "human"
+    return "stop"
 
 
 def call_agent(run_id, agent, ticket_id, task_spec, repo_ref, repo_path, config=None,
@@ -217,9 +232,10 @@ def _run(run_id, ticket_id, ticket_text, repo_src, misbehave, stats):
             finally:
                 sandbox.destroy_workspace(review)
 
-            if test["status"] == "succeeded":
+            route = route_tester(test)
+            if route == "commit":
                 break
-            if test["status"] == "failed" and first_code(test) == "defects_found":
+            if route == "retry_builder":
                 log(run_id, "RETRY", f"defects found: {error_text(test)}")
                 if attempt <= MAX_RETRIES:  # the Tester's defects go back to the Builder
                     repair = {"attempt": attempt + 1, "defects": test["outputs"]["defects"]}
