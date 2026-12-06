@@ -1,4 +1,5 @@
-
+"""GUARDRAILS (manager side): ticket check, branch/scope check, secret scan,
+and an independent check of the Builder's check report."""
 import json
 import os
 import re
