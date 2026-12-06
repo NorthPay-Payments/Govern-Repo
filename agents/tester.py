@@ -1,5 +1,4 @@
-"""TESTER AGENT (Team 3's job). Fake version that follows TESTER_CONTRACT.md:
-
+"""TESTER AGENT (Team 3's job). Fake version 
 """
 import json
 import os
@@ -67,8 +66,8 @@ def run(task, repo_path, config, behavior="normal"):
                                   "Changed-line coverage is below 80%, so the result is not conclusive.")])
 
     artifacts_dir, run_id, task_id = config["artifacts_dir"], task["run_id"], task["task_id"]
-    ticket = re.sub(r"\W+", "_", inputs["ticket_id"].lower())
-    test_path = f"tests/test_generated_{ticket}.py"
+    name = re.sub(r"\W+", "_", inputs["task_spec"]["id"].lower())  # one file per task: no collisions
+    test_path = f"tests/test_generated_{name}.py"
     source = _generated_test_source()
     os.makedirs(os.path.join(repo_path, "tests"), exist_ok=True)
     with open(os.path.join(repo_path, test_path), "w", encoding="utf-8") as f:
