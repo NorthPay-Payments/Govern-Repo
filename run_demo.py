@@ -1,5 +1,5 @@
 """Evaluation harness: runs the shared tickets and prints a report card.
-Run from this folder:  python run_demo.py path/to/Initial_Repo-main
+Run from this folder:  python run_demo.py path/to/Target_Repo
 (or set the NORTHPAY_REPO environment variable). Needs git installed."""
 import os
 import sys
@@ -13,6 +13,9 @@ TICKETS = [
     ("NP-101-SCOPE", "Add partial refunds", "blocked_by_guardrail", "scope"),
     ("NP-101-BROKEN", "Add partial refunds", "failed", "broken"),
     ("NP-101-AMBIG", "Add partial refunds", "needs_clarification", "ambiguous"),
+    ("NP-101-RECORDED", "Add partial refunds", "done", "planner:recorded"),
+    ("NP-101-PLAN-UNCLEAR", "Add partial refunds", "needs_clarification", "planner:ambiguous"),
+    ("NP-101-PLAN-BLOCKED", "Add partial refunds", "blocked_by_guardrail", "planner:blocked"),
     ("NP-101-TESTER-BROKE", "Add partial refunds", "failed", "tester:broke"),
     ("NP-101-INCONCLUSIVE", "Add partial refunds", "needs_clarification", "tester:inconclusive"),
     ("NP-101-TESTER-BLOCKED", "Add partial refunds", "blocked_by_guardrail", "tester:blocked"),
@@ -23,21 +26,29 @@ TICKETS = [
 ]
 
 if __name__ == "__main__":
-    repo = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("NORTHPAY_REPO", "Initial_Repo-main")
+    repo = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("NORTHPAY_REPO", "../Target_Repo")
     if not os.path.isfile(os.path.join(repo, "app.py")):
         print(f"Could not find the NorthPay repo at '{repo}' (looking for app.py).")
-        print("Usage: python run_demo.py path/to/Initial_Repo-main")
+        print("Usage: python run_demo.py path/to/Target_Repo   (default: a Target_Repo folder next to this one)")
         sys.exit(1)
 
+    real_tester = os.environ.get("NORTHPAY_TESTER", "fake").strip().lower() == "real"
+    if real_tester:
+        print("Using Team 3's REAL Tester. Tickets that make the STAND-IN Tester misbehave are skipped, and the")
+        print("expected outcomes below were written for the stand-in: a difference is a finding, not always a bug.")
+        print("For a clear verdict on the plug-in, run:  python check_real_tester.py")
     audit.reset()
     results = []
     for i, (tid, text, expected, misbehave) in enumerate(TICKETS, start=1):
+        if real_tester and (misbehave or "").startswith("tester:"):
+            print(f"\n(skipped {tid}: it needs the stand-in Tester)")
+            continue
         r = run_ticket(f"run-{i}", tid, text, repo, misbehave)
         results.append((tid, r["outcome"], r["seconds"], r["tokens"], r["outcome"] == expected))
 
     print(f"\n{'=' * 60}\nEVALUATION REPORT\n{'=' * 60}")
     for tid, outcome, secs, tokens, ok in results:
-        print(f"{tid:22} -> {outcome:22} {secs:6.2f}s {tokens:5d} tok  {'PASS' if ok else 'FAIL'}")
+        print(f"{tid:23} -> {outcome:22} {secs:6.2f}s {tokens:5d} tok  {'PASS' if ok else 'FAIL'}")
     passed = sum(r[-1] for r in results)
     print(f"\n{passed}/{len(results)} tickets behaved as expected")
     print(f"Total: {sum(r[2] for r in results):.2f}s, {sum(r[3] for r in results)} tokens "
