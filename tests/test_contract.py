@@ -252,5 +252,39 @@ class ContractTests(unittest.TestCase):
         self.assertIsNone(find_artifact(result, "log"))
 
 
+    def test_unsafe_allowed_paths_are_rejected_for_builder_and_tester(self):
+        for agent in ("builder", "tester"):
+            for bad in ("/etc/passwd", "..", "../outside", "tests/../../x", "C:\\Windows",
+                        "\\\\server\\share", "a\x00b"):
+                task = new_task(agent)
+                task["constraints"]["allowed_paths"] = ["app.py", bad]
+                with self.subTest(agent=agent, path=bad):
+                    with self.assertRaises(ContractError):
+                        validate_task(task)
+            task = new_task(agent)
+            task["constraints"]["allowed_paths"] = ["app.py", "tests/", "src/northpay/"]
+            self.assertTrue(validate_task(task))
+
+    def test_repair_context_is_for_the_builder_only(self):
+        repair = {"attempt": 2, "defects": DEFECT}
+        self.assertTrue(validate_task(new_task("builder", repair=repair)))
+        for agent in ("tester", "planner"):
+            with self.subTest(agent=agent):
+                with self.assertRaises(ContractError):
+                    new_task(agent, repair=repair)
+
+    def test_unknown_tester_artifact_types_are_rejected(self):
+        task = new_task("tester")
+        result = good_tester_result(task)
+        result["artifacts"].append({"type": "screenshot", "uri": "run-1/t-1/x.png"})
+        with self.assertRaises(ContractError):
+            validate_result(result, task)
+        for kind in ("coverage_report", "mutation_report", "static_analysis",
+                     "secret_scan", "summary", "generated_tests"):
+            result = good_tester_result(task)
+            result["artifacts"].append({"type": kind, "uri": f"run-1/t-1/{kind}"})
+            self.assertTrue(validate_result(result, task))
+
+
 if __name__ == "__main__":
     unittest.main()
