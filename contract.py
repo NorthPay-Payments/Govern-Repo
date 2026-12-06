@@ -8,6 +8,9 @@ import re
 # Freeze day for the Tester: change "tester" to "1.0" HERE and in the Tester's supported versions
 # on the same day, then regenerate the frozen snapshot (docs/contract-freeze.md).
 CONTRACT_VERSIONS = {"planner": "0.1", "builder": "0.1", "tester": "0.1"}
+# The envelope version Team 3's frozen Tester contract names (TESTER_CONTRACT.md) and its pinned copy
+# of this file checks. Keep it "0.1" until an RFC moves every agent to "1.0" together.
+CONTRACT_VERSION = "0.1"
 ALLOWED_STATUSES = {"succeeded", "failed", "needs_clarification", "blocked_by_guardrail"}
 AGENT_TYPES = {"planner": "create_plan", "builder": "implement_task", "tester": "verify_change"}
 
