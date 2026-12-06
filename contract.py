@@ -1,5 +1,18 @@
 """
 THE CONTRACT: the shared message format.
+
+Shape follows Team 2's schemas and BUILDER_CONTRACT.md (Contract v0.1) and the
+assignment's Appendix B. Like theirs, it is STRICT: unknown fields are rejected,
+so a typo or an extra field fails loudly instead of being silently ignored.
+
+Errors are objects {code, message} (Team 1 and Team 2's doc agree on this).
+FREEZE (see docs/contract-freeze.md): each agent has its OWN version in CONTRACT_VERSIONS, so the
+Tester can freeze at "1.0" while the Planner and Builder stay at "0.1". The parts marked
+"TESTER CONTRACT" below are covered by tests/frozen/tester_contract.json: after the freeze,
+changing them needs an RFC and an ADR on both sides (Team 3 and Team 4).
+
+NOTE: `repair_context` (the Tester's defects sent back to the Builder) is OUR
+optional field. Team 2's BUILDER_CONTRACT.md does not list it yet: ask them to add it.
 """
 import copy
 import re
@@ -8,9 +21,6 @@ import re
 # Freeze day for the Tester: change "tester" to "1.0" HERE and in the Tester's supported versions
 # on the same day, then regenerate the frozen snapshot (docs/contract-freeze.md).
 CONTRACT_VERSIONS = {"planner": "0.1", "builder": "0.1", "tester": "0.1"}
-# The envelope version Team 3's frozen Tester contract names (TESTER_CONTRACT.md) and its pinned copy
-# of this file checks. Keep it "0.1" until an RFC moves every agent to "1.0" together.
-CONTRACT_VERSION = "0.1"
 ALLOWED_STATUSES = {"succeeded", "failed", "needs_clarification", "blocked_by_guardrail"}
 AGENT_TYPES = {"planner": "create_plan", "builder": "implement_task", "tester": "verify_change"}
 
@@ -32,16 +42,22 @@ TASK_KEYS = {"contract_version", "run_id", "task_id", "agent", "type",
              "inputs", "constraints", "budget"}
 INPUT_REQUIRED = {"ticket_id", "task_spec", "repo_ref"}
 INPUT_ALLOWED = INPUT_REQUIRED | {"repair_context"}
+# The Planner works from a full ticket, not a task_spec (it PRODUCES task_specs).
+PLANNER_INPUT_REQUIRED = {"ticket_id", "ticket", "repo_ref"}
+PLANNER_INPUT_ALLOWED = PLANNER_INPUT_REQUIRED | {"clarifications"}
+TICKET_REQUIRED = {"ticket_id", "title"}
+TICKET_ALLOWED = TICKET_REQUIRED | {"description", "source"}
 CONSTRAINT_KEYS = {"max_iterations", "no_new_dependencies", "allowed_paths"}
 RESULT_KEYS = {"contract_version", "run_id", "task_id", "agent", "status",
                "outputs", "artifacts", "metrics", "errors"}
 METRIC_KEYS = {"iterations", "tokens", "seconds"}
+PLANNER_METRIC_EXTRA = {"llm_calls"}  # optional, Planner only (the Tester's metrics stay exactly three)
 BUDGET_KEYS = {"max_tokens", "max_seconds"}
 COMMIT_ID = re.compile(r"[0-9a-f]{40}")
 
 # Each agent has its own output shape (Team 2's schema only describes the Builder's).
 OUTPUT_DEFAULTS = {
-    "planner": {"plan": [], "task_spec": None, "open_questions": []},
+    "planner": {"plan": {}, "builder_tasks": [], "open_questions": []},
     "builder": {"branch": None, "commit": None, "summary": "", "assumptions": []},
     "tester": {"tests_run": 0, "defects": [], "summary": ""},
 }
@@ -81,11 +97,18 @@ def make_error(code, message):
 
 
 def make_task(run_id, task_id, agent, ticket_id, task_spec, repo_ref,
-              constraints, budget, repair_context=None):
-    inputs = {"ticket_id": ticket_id,
-              "task_spec": copy.deepcopy(task_spec),
-              "repo_ref": copy.deepcopy(repo_ref)}
-    if repair_context is not None:
+              constraints, budget, repair_context=None, ticket=None, clarifications=None):
+    if agent == "planner":  # the Planner reads a full ticket; the others read a task_spec
+        inputs = {"ticket_id": ticket_id,
+                  "ticket": copy.deepcopy(ticket),
+                  "repo_ref": copy.deepcopy(repo_ref)}
+        if clarifications:
+            inputs["clarifications"] = list(clarifications)
+    else:
+        inputs = {"ticket_id": ticket_id,
+                  "task_spec": copy.deepcopy(task_spec),
+                  "repo_ref": copy.deepcopy(repo_ref)}
+    if repair_context is not None:  # validate_task rejects it for every agent except the Builder
         inputs["repair_context"] = copy.deepcopy(repair_context)
     task = {
         "contract_version": CONTRACT_VERSIONS[agent],
@@ -139,19 +162,27 @@ def validate_task(task):
              f"contract_version must be {expected_version} for {task['agent']}")
 
     inputs = task["inputs"]
-    # repair_context is a BUILDER-only field: the Planner and Tester contracts reject it.
-    _keys(inputs, "inputs", INPUT_REQUIRED,
-          INPUT_ALLOWED if task["agent"] == "builder" else INPUT_REQUIRED)
-    _keys(inputs["task_spec"], "task_spec", {"id", "title", "acceptance"})
-    _require(isinstance(inputs["task_spec"]["acceptance"], list), "acceptance must be a list")
-    _keys(inputs["repo_ref"], "repo_ref", {"branch", "base"})
-    repair = inputs.get("repair_context")
-    if repair is not None:
-        _keys(repair, "repair_context", {"attempt", "defects"})
-        _require(repair["attempt"] in (2, 3), "repair attempt must be 2 or 3")
-        _require(isinstance(repair["defects"], list), "defects must be a list")
-        for defect in repair["defects"]:
-            _validate_defect(defect)
+    if task["agent"] == "planner":
+        _keys(inputs, "inputs", PLANNER_INPUT_REQUIRED, PLANNER_INPUT_ALLOWED)
+        _validate_ticket(inputs["ticket"], inputs["ticket_id"])
+        clarifications = inputs.get("clarifications", [])
+        _require(isinstance(clarifications, list) and all(_non_empty_str(c) for c in clarifications),
+                 "clarifications must be a list of non-empty strings")
+        _keys(inputs["repo_ref"], "repo_ref", {"branch", "base"})
+    else:
+        # repair_context is a BUILDER-only field: the Planner and Tester contracts reject it.
+        _keys(inputs, "inputs", INPUT_REQUIRED,
+              INPUT_ALLOWED if task["agent"] == "builder" else INPUT_REQUIRED)
+        _keys(inputs["task_spec"], "task_spec", {"id", "title", "acceptance"})
+        _require(isinstance(inputs["task_spec"]["acceptance"], list), "acceptance must be a list")
+        _keys(inputs["repo_ref"], "repo_ref", {"branch", "base"})
+        repair = inputs.get("repair_context")
+        if repair is not None:
+            _keys(repair, "repair_context", {"attempt", "defects"})
+            _require(repair["attempt"] in (2, 3), "repair attempt must be 2 or 3")
+            _require(isinstance(repair["defects"], list), "defects must be a list")
+            for defect in repair["defects"]:
+                _validate_defect(defect)
 
     _keys(task["constraints"], "constraints", set(), CONSTRAINT_KEYS)
     budget = task["budget"]
@@ -164,6 +195,19 @@ def validate_task(task):
     if task["agent"] in ("builder", "tester"):
         _validate_strict_input_rules(task)
     return True
+
+
+def _validate_ticket(ticket, ticket_id):
+    _keys(ticket, "ticket", TICKET_REQUIRED, TICKET_ALLOWED)
+    _require(ticket["ticket_id"] == ticket_id, "ticket.ticket_id must equal inputs.ticket_id")
+    _require(_non_empty_str(ticket["ticket_id"]) and len(ticket["ticket_id"]) <= 64,
+             "ticket_id must be a non-empty string of at most 64 characters")
+    _require(_non_empty_str(ticket["title"]) and len(ticket["title"]) <= 300,
+             "ticket.title must be a non-empty string of at most 300 characters")
+    _require(isinstance(ticket.get("description", ""), str) and len(ticket.get("description", "")) <= 20000,
+             "ticket.description must be a string of at most 20,000 characters")
+    _require(ticket.get("source") is None or isinstance(ticket["source"], str),
+             "ticket.source must be a string")
 
 
 def _validate_defect(defect):
@@ -214,8 +258,11 @@ def validate_result(result, task):
     _require(isinstance(result["artifacts"], list), "artifacts must be a list")
     for artifact in result["artifacts"]:
         _keys(artifact, "artifact", {"type", "uri"})
-    _keys(result["metrics"], "metrics", METRIC_KEYS)
+    extra_metrics = PLANNER_METRIC_EXTRA if task["agent"] == "planner" else set()
+    _keys(result["metrics"], "metrics", METRIC_KEYS, METRIC_KEYS | extra_metrics)
     metrics = result["metrics"]
+    _require(_is_int(metrics.get("llm_calls", 0)) and metrics.get("llm_calls", 0) >= 0,
+             "metrics.llm_calls must be an integer >= 0")
     _require(_is_int(metrics["iterations"]) and metrics["iterations"] >= 0,
              "metrics.iterations must be an integer >= 0")
     _require(_is_int(metrics["tokens"]) and metrics["tokens"] >= 0,
@@ -234,7 +281,28 @@ def validate_result(result, task):
         _validate_builder_result(result, succeeded)
     if task["agent"] == "tester":
         _validate_tester_result(result, succeeded)
+    if task["agent"] == "planner":
+        _validate_planner_result(result)
     return True
+
+
+def _validate_planner_result(result):
+    """The Planner's hand-off to the Builder: builder_tasks, in build order (the manager checks the order)."""
+    out = result["outputs"]
+    _require(isinstance(out["plan"], dict), "plan must be an object")
+    _require(isinstance(out["open_questions"], list)
+             and all(isinstance(q, str) for q in out["open_questions"]),
+             "open_questions must be a list of strings")
+    _require(isinstance(out["builder_tasks"], list), "builder_tasks must be a list")
+    for item in out["builder_tasks"]:
+        _keys(item, "builder_task", {"task_spec", "depends_on"},
+              {"task_spec", "depends_on", "ticket_id", "story_id", "paths", "test"})
+        _keys(item["task_spec"], "builder_task.task_spec", {"id", "title", "acceptance"})
+        _require(isinstance(item["task_spec"]["acceptance"], list),
+                 "builder_task.task_spec.acceptance must be a list")
+        _require(isinstance(item["depends_on"], list) and all(isinstance(d, str) for d in item["depends_on"]),
+                 "builder_task.depends_on must be a list of task ids")
+        _require(isinstance(item.get("paths", []), list), "builder_task.paths must be a list")
 
 
 def _validate_builder_result(result, succeeded):
