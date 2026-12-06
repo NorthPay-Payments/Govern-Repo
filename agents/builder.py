@@ -1,4 +1,4 @@
-"""BUILDER AGENT (Team 2's job). Fake version that follows BUILDER_CONTRACT.md:
+"""BUILDER AGENT (Team 2's job). Fake version 
 """
 import json
 import os
