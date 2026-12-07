@@ -96,5 +96,5 @@ def run(task, repo_path, config, behavior="normal"):
 
 
 def _append(work, relative_path, text):
-    with open(os.path.join(work, relative_path), "a", encoding="utf-8") as f:
+    with open(os.path.join(work, relative_path), "a", encoding="utf-8", newline="") as f:
         f.write(text)
