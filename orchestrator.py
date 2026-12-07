@@ -18,6 +18,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from functools import partial
 
+import memory
 import sandbox
 from adapters.planner import PlannerAdapter, cli_transport
 from audit import log
@@ -243,7 +244,12 @@ def run_ticket(run_id, ticket_id, ticket_text, repo_src, misbehave=None, ticket=
     started = time.time()
     stats = {"tokens": 0}
     ticket = ticket or ticket_from_text(ticket_id, ticket_text)
+    if clarifications is None and memory.enabled():  # earlier human answers for this ticket (DATA, never orders)
+        clarifications = memory.recalled_clarifications(ticket["ticket_id"]) or None
+        if clarifications:
+            log(run_id, "MEMORY_RECALLED", f"{len(clarifications)} earlier human answer(s) for {ticket['ticket_id']}")
     outcome = _run(run_id, ticket, repo_src, misbehave, stats, clarifications)
+    memory.remember("outcome", ticket["ticket_id"], f"run ended: {outcome}", run_id=run_id)
     return {"outcome": outcome, "seconds": round(time.time() - started, 2),
             "tokens": stats["tokens"]}
 
@@ -397,7 +403,7 @@ def _run(run_id, ticket, repo_src, misbehave, stats, clarifications=None):
     listing = "; ".join(f"{t['task_spec']['id']} {t['task_spec']['title']}" for t in tasks)
     summary = (f"{len(tasks)} task(s), built in this order: {listing}. "
                f"Open questions: {plan['outputs']['open_questions']}")
-    decision = human_gate(run_id, "PLAN_APPROVAL", summary)
+    decision = human_gate(run_id, "PLAN_APPROVAL", summary, ticket_id=ticket_id)
     if not decision["approved"]:
         return "rejected_at_plan"
     # The recorded approval travels in trusted config, NOT in the envelope.
@@ -432,7 +438,7 @@ def _run(run_id, ticket, repo_src, misbehave, stats, clarifications=None):
         per_task = "; ".join(f"{t['id']} @ {t['commit'][:7]} ({t['tester']})" for t in finished)
         summary = (f"Branch {integration} @ {commit[:7]}, {len(finished)} task(s): {per_task}. "
                    f"Files {files}. Full diff: {final_uri}")
-        if not human_gate(run_id, "MERGE_APPROVAL", summary)["approved"]:
+        if not human_gate(run_id, "MERGE_APPROVAL", summary, ticket_id=ticket_id)["approved"]:
             return "rejected_at_merge"
 
         log(run_id, "STATE", "DONE")

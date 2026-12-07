@@ -1,5 +1,9 @@
 __pycache__/
+*.pyc
+.venv/
 audit_log.jsonl
-sandbox_runs/
-.env
 run_artifacts/
+sandbox_runs/
+project_memory.jsonl
+project_memory.jsonl.tmp
+.env

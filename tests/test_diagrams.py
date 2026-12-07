@@ -78,7 +78,7 @@ class DiagramTests(unittest.TestCase):
     def test_no_flow_joins_two_stores_or_two_external_entities(self):
         text = read("docs", "diagrams", "dfd-level1.mmd")
         outside = {"TA", "HR", "PL", "BU", "TE", "RE", "EV"}
-        stores = {"D1", "D2", "D3", "D4"}
+        stores = {"D1", "D2", "D3", "D4", "D5"}
         for line in text.splitlines():
             m = re.match(r'\s*(\w+)\s*-->\|"[^"]+"\|\s*(\w+)\s*$', line)
             if m:
@@ -87,6 +87,18 @@ class DiagramTests(unittest.TestCase):
                     self.assertFalse(a in outside and b in outside)
                     self.assertFalse(a in stores and b in stores)
                     self.assertFalse((a in stores and b in outside) or (a in outside and b in stores))
+
+    def test_the_memory_design_matches_the_code(self):
+        import memory
+        design = read("docs", "memory-design.md")
+        adr = read("docs", "adr", "0004-memory-strategy.md")
+        for kind, days in memory.KEEP_DAYS.items():
+            with self.subTest(kind):
+                self.assertIn(f"`{kind}`", design)
+                self.assertRegex(design, rf"`{kind}`[^\n]*\| {days} days")
+                self.assertIn(f"`{kind}` ({days} days)", adr)
+        self.assertIn(str(memory.MAX_TEXT), design)
+        self.assertIn("D5", read("docs", "diagrams", "dfd-level1.mmd"))
 
     def test_the_adr_compares_at_least_two_patterns(self):
         text = read("docs", "adr", "0003-orchestration-pattern-supervisor.md")

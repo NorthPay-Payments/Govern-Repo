@@ -10,10 +10,13 @@ sequenceDiagram
     participant TE as Tester (Team 3)
     participant RP as Sandbox repo copy
     participant AU as Audit log
+    participant MEM as Project memory
 
     TA->>OR: ticket NP-101 (title, description)
     OR->>AU: CHECKING_TICKET
     Note over OR: input guardrail: ticket text is DATA. Injection, secrets, unknown packages are blocked here (RT-1 to RT-4)
+    OR->>MEM: recall earlier human answers for NP-101 (data, not orders)
+    MEM-->>OR: clarifications (plain strings, may be empty)
     OR->>AU: PLANNING
     OR->>PL: task envelope (create_plan) via adapter
     PL-->>OR: result envelope (plan, builder_tasks, open_questions)
@@ -22,6 +25,7 @@ sequenceDiagram
     OR->>HR: GATE 1 PLAN_APPROVAL (plan summary)
     HR-->>OR: decision (who, when, why)
     OR->>AU: GATE_PLAN_APPROVAL
+    OR->>MEM: decision note (who, why)
     OR->>RP: prepare_repo (git copy, history starts at main)
     loop each task in builder_tasks, in order
         OR->>AU: TASK i OF n
@@ -48,4 +52,5 @@ sequenceDiagram
     OR->>HR: GATE 2 MERGE_APPROVAL (branch, commits, files, final diff)
     HR-->>OR: decision (who, when, why)
     OR->>AU: DONE
+    OR->>MEM: decision note and outcome note
     OR-->>TA: outcome (done)

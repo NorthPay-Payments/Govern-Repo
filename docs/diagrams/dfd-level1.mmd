@@ -1,5 +1,5 @@
 %% DFD Level 1: the inside of process 0. Same external flows as dfd-level0.mmd (it balances).
-%% Legend: rectangle = external entity; rounded box = process (verb + number); cylinder = data store (D1, D2...);
+%% Legend: rectangle = external entity; rounded box = process (verb + number); cylinder = data store (D1 to D5);
 %% every arrow is labelled with the DATA that flows. Stores never connect to stores or to external entities.
 flowchart TB
     TA["Ticket author"]
@@ -22,6 +22,7 @@ flowchart TB
     D2[("D2 Run artifacts<br/>diffs and reports, outside the repo")]
     D3[("D3 Sandbox repo copy<br/>git branches")]
     D4[("D4 Contracts and trusted config<br/>schemas, limits, allow-list, approval record")]
+    D5[("D5 Project memory<br/>expiring notes, scrubbed")]
 
     TA -->|"ticket (title, description)"| P1
     P1 -->|"screened ticket"| P2
@@ -38,6 +39,7 @@ flowchart TB
     P3 -->|"plan summary for approval"| HR
     HR -->|"plan decision (who, when, why)"| P3
     P3 -->|"approval record"| D4
+    P3 -->|"decision note (who, why)"| D5
     P3 -->|"prepare repo copy"| D3
 
     D4 -->|"approval record, allowed paths, budgets"| P4
@@ -58,6 +60,9 @@ flowchart TB
     P6 -->|"merge summary and final diff"| HR
     HR -->|"merge decision (who, when, why)"| P6
     P6 -->|"final outcome"| P7
+    P6 -->|"decision note (who, why)"| D5
+    P7 -->|"outcome note"| D5
+    D5 -->|"recalled human answers"| P2
 
     P3 -->|"gate events"| P7
     P4 -->|"agent step events"| P7

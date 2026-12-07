@@ -4,9 +4,10 @@ import json
 import os
 from datetime import datetime, timezone
 from audit import log
+import memory
 
 
-def human_gate(run_id, gate_name, summary, auto_answer=True):
+def human_gate(run_id, gate_name, summary, auto_answer=True, ticket_id=None):
     print(f"\n  >>> HUMAN GATE: {gate_name}\n  >>> {summary}")
     if os.environ.get("NORTHPAY_INTERACTIVE") == "1":
         who = input("  Your name: ").strip() or "unknown"
@@ -18,4 +19,7 @@ def human_gate(run_id, gate_name, summary, auto_answer=True):
     decision = {"approved": approved, "who": who, "why": why,
                 "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     log(run_id, f"GATE_{gate_name}", json.dumps(decision))
+    if ticket_id:  # the long-term note: who decided, and why (the audit log above stays the full record)
+        memory.remember("decision", ticket_id, f"{gate_name} {'approved' if approved else 'rejected'}: {why}",
+                        run_id=run_id, who=who)
     return decision

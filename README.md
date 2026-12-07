@@ -95,7 +95,6 @@ both sides. What is frozen, what is not, and the freeze-day checklist are in `do
 - Team 3's sample messages (`tests/fixtures/tester/`) are checked against our validators and `route_tester`.
 
 
-
 ## Files (this is the structure the code needs: run every command from the repo root)
 
     README.md, AI_LOG.md, .gitignore
@@ -180,6 +179,19 @@ Same rules as the Tester switch: an environment variable, set before Python star
 only `fake` or `real` accepted. Today their agent has only a deterministic mock model, so this proves the plumbing,
 not real code writing. Known issues are in `docs/` notes for Team 2 (empty `patch.diff`, labels saying contract 1.0
 while code and schemas say 0.1).
+
+## Memory
+
+Run state lives in the running process (its trace is `audit_log.jsonl`). Between runs the project keeps small,
+expiring, scrubbed notes in `project_memory.jsonl`: human answers to questions (90 days), gate decisions and run
+outcomes (365 days). Design: `docs/memory-design.md`; decision: `docs/adr/0004-memory-strategy.md`.
+
+    python memory.py answer NP-101 "Which currency?" "USD" --who alice     # a human answers once
+    python memory.py show                                                  # what is remembered
+    python memory.py forget --expired                                      # or: --ticket NP-101
+    set NORTHPAY_MEMORY=off                                                # switch memory off (cmd)
+
+Notes that look like secrets, card numbers or injection text are refused. The file is git-ignored.
 
 ## Swapping in a real agent
 
