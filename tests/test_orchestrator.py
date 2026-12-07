@@ -129,6 +129,19 @@ class EndToEndTests(QuietAuditMixin, unittest.TestCase):
         return orchestrator.run_ticket("run-9", ticket, text, self.src, misbehave)
 
     # ----- routing on the Tester's result (TESTER_CONTRACT.md section 5) -----
+
+    def test_a_repo_with_windows_line_endings_still_builds_and_commits(self):
+        """Regression: on Windows the repo's files end in \\r\\n. Text-mode reads turned them into \\n and
+        the patch no longer applied ("patch does not apply" at COMMITTING)."""
+        for name in ("app.py", "tests/test_app.py"):
+            path = os.path.join(self.src, name)
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    data = f.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                with open(path, "wb") as f:
+                    f.write(data)
+        self.assertEqual(self.run_ticket()["outcome"], "done")
+
     def test_defects_found_goes_back_to_the_builder_then_finishes(self):
         self.assertEqual(self.run_ticket()["outcome"], "done")
         # task 1 needs a repair (2 Builder calls); task 2 passes first time (1 call)
