@@ -1,0 +1,25 @@
+{
+  "run_id": "run-0007",
+  "task_id": "t-003",
+  "branch": "np-101/refunds",
+  "commit": "a1f3c9e84b2d7056c19e4a8f2b0d3e7c6a1f9b20",
+  "overall_outcome": "passed",
+  "checks": [
+    {
+      "command": "ruff check .",
+      "outcome": "passed",
+      "exit_code": 0,
+      "duration_seconds": 1.1,
+      "stdout": "All checks passed!",
+      "stderr": ""
+    },
+    {
+      "command": "pytest -q",
+      "outcome": "passed",
+      "exit_code": 0,
+      "duration_seconds": 4.8,
+      "stdout": "14 passed in 4.80s",
+      "stderr": ""
+    }
+  ]
+}

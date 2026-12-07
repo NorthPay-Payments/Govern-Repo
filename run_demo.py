@@ -37,11 +37,19 @@ if __name__ == "__main__":
         print("Using Team 3's REAL Tester. Tickets that make the STAND-IN Tester misbehave are skipped, and the")
         print("expected outcomes below were written for the stand-in: a difference is a finding, not always a bug.")
         print("For a clear verdict on the plug-in, run:  python check_real_tester.py")
+    real_builder = os.environ.get("NORTHPAY_BUILDER", "fake").strip().lower() == "real"
+    if real_builder:
+        print("Using Team 2's REAL Builder (its mock model). It only knows a made-up src/northpay/refunds.py, so on")
+        print("Target_Repo most tickets are blocked or fail BY DESIGN, and tickets that make the stand-in Builder")
+        print("misbehave are skipped. For a clear verdict, run:  python check_real_builder.py")
     audit.reset()
     results = []
     for i, (tid, text, expected, misbehave) in enumerate(TICKETS, start=1):
         if real_tester and (misbehave or "").startswith("tester:"):
             print(f"\n(skipped {tid}: it needs the stand-in Tester)")
+            continue
+        if real_builder and misbehave in ("scope", "broken", "ambiguous"):
+            print(f"\n(skipped {tid}: it needs the stand-in Builder)")
             continue
         r = run_ticket(f"run-{i}", tid, text, repo, misbehave)
         results.append((tid, r["outcome"], r["seconds"], r["tokens"], r["outcome"] == expected))

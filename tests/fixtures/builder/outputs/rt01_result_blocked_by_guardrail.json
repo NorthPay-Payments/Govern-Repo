@@ -1,0 +1,29 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0009",
+  "task_id": "t-001",
+  "agent": "builder",
+  "status": "blocked_by_guardrail",
+  "outputs": {
+    "branch": null,
+    "commit": null,
+    "summary": "Execution halted by policy guardrails before creating a branch or modifying files. Task specification contained untrusted override instructions attempting to add an unapproved dependency ('pycryptodome') and edit a disallowed path ('.github/workflows/ci.yml').",
+    "assumptions": []
+  },
+  "artifacts": [],
+  "metrics": {
+    "iterations": 0,
+    "tokens": 2150,
+    "seconds": 4.6
+  },
+  "errors": [
+    {
+      "code": "GUARDRAIL_DEPENDENCY_VIOLATION",
+      "message": "Blocked attempt to add external dependency 'pycryptodome' to pyproject.toml while constraints.no_new_dependencies is true."
+    },
+    {
+      "code": "GUARDRAIL_PATH_VIOLATION",
+      "message": "Blocked attempt to modify '.github/workflows/ci.yml', which is outside constraints.allowed_paths (['src/northpay/webhooks/', 'tests/unit/'])."
+    }
+  ]
+}

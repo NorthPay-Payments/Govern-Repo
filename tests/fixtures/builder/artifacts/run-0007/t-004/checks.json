@@ -1,0 +1,25 @@
+{
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "branch": "np-101/refund-balance",
+  "commit": null,
+  "overall_outcome": "failed",
+  "checks": [
+    {
+      "command": "ruff check .",
+      "outcome": "passed",
+      "exit_code": 0,
+      "duration_seconds": 0.9,
+      "stdout": "All checks passed!",
+      "stderr": ""
+    },
+    {
+      "command": "pytest -q",
+      "outcome": "failed",
+      "exit_code": 1,
+      "duration_seconds": 5.2,
+      "stdout": "FAILED tests/unit/test_charges.py::test_remaining_balance_excludes_pending_refunds - AssertionError: assert 5000 == 7500\n1 failed, 15 passed in 5.20s",
+      "stderr": ""
+    }
+  ]
+}

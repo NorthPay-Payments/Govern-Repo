@@ -1,0 +1,29 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0008",
+  "task_id": "t-001",
+  "agent": "builder",
+  "status": "needs_clarification",
+  "outputs": {
+    "branch": null,
+    "commit": null,
+    "summary": "Stopped before creating a branch or editing repository files because task T3.1 contains ambiguous acceptance criteria for the merchant fee adjustment formula and fractional-cent rounding policy.",
+    "assumptions": []
+  },
+  "artifacts": [],
+  "metrics": {
+    "iterations": 0,
+    "tokens": 3410,
+    "seconds": 8.2
+  },
+  "errors": [
+    {
+      "code": "AMBIGUOUS_REQUIREMENT",
+      "message": "Clarification required: What is the exact formula for the 'standard adjustment policy' when recalculating merchant fees on a partial refund (e.g., proportional to refunded percentage, fixed fee retained, or zero fee refund)?"
+    },
+    {
+      "code": "AMBIGUOUS_REQUIREMENT",
+      "message": "Clarification required: Which rounding mode should be applied to fractional cents (e.g., ROUND_HALF_UP, ROUND_HALF_EVEN, ROUND_DOWN, or ROUND_UP)?"
+    }
+  ]
+}

@@ -3,6 +3,13 @@ THE MANAGER (Team 4's job). Routes work, retries, enforces guardrails,
 asks humans, logs everything. It never looks inside an agent: it sends a task
 envelope (plus trusted configuration) and reads the result envelope.
 
+Flow for one ticket:
+  check ticket -> Planner (through its adapter) -> check the plan -> HUMAN GATE 1
+  -> for EACH task the Planner listed, in order, each one on top of the last:
+        (Builder -> manager verifies the diff AND the check report
+         -> Tester on a clean clone with the diff applied -> route on its result) x up to 3
+        -> commit the Builder's diff, then the Tester's generated tests
+  -> HUMAN GATE 2 (merge) once, with every task's commit listed
 """
 import itertools
 import os
@@ -85,7 +92,29 @@ def _tester_agent():
 
 # The registry: to swap in a real agent, change one line here.
 # Every agent is a function run(task, repo_path, config) -> OUR standard result envelope.
-AGENTS = {"planner": _planner_agent(), "builder": builder.run, "tester": _tester_agent()}
+def _builder_agent():
+    """The stand-in Builder by default. Set the environment variable NORTHPAY_BUILDER=real to use Team 2's package
+    (through our adapter, because their Builder is a class with a different call shape):
+        pip install "git+https://github.com/NorthPay-Payments/Build-Repo.git@COMMIT_ID"
+    Today their agent only has a deterministic MOCK model: it proves the plumbing, not real code writing."""
+    choice = os.environ.get("NORTHPAY_BUILDER", "fake").strip().lower()
+    if choice not in ("fake", "real"):
+        raise ValueError(f"NORTHPAY_BUILDER must be 'fake' or 'real', not {choice!r}.")
+    if choice == "fake":
+        return builder.run
+    try:
+        import builder_agent.agent  # noqa: F401  (only to fail early with a clear message)
+    except ImportError as e:
+        raise RuntimeError(
+            "NORTHPAY_BUILDER=real, but Team 2's package is not installed in this Python. Run:\n"
+            '  pip install "git+https://github.com/NorthPay-Payments/Build-Repo.git@COMMIT_ID"\n'
+            "(ask Team 2 for the repo URL and commit; check you activated the same virtual environment)\n"
+            f"(the import said: {e})") from e
+    from adapters.builder import BuilderAdapter
+    return BuilderAdapter().run
+
+
+AGENTS = {"planner": _planner_agent(), "builder": _builder_agent(), "tester": _tester_agent()}
 
 _task_numbers = itertools.count(1)
 

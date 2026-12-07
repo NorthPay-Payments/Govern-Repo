@@ -1,0 +1,31 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-003",
+  "agent": "builder",
+  "status": "succeeded",
+  "outputs": {
+    "branch": "np-101/refunds",
+    "commit": "a1f3c9e84b2d7056c19e4a8f2b0d3e7c6a1f9b20",
+    "summary": "Implemented partial refund validation in src/northpay/refunds.py to reject zero/negative amounts with HTTP 400, reject refunds exceeding remaining captured balance with HTTP 422, and return HTTP 201 for valid partial refunds. Added boundary unit tests in tests/unit/test_refunds.py. All configured checks and scope guardrails passed after 1 repair attempt.",
+    "assumptions": [
+      "Partial refunds are denominated in the original charge currency."
+    ]
+  },
+  "artifacts": [
+    {
+      "type": "diff",
+      "uri": "artifacts/run-0007/t-003/patch.diff"
+    },
+    {
+      "type": "check_report",
+      "uri": "artifacts/run-0007/t-003/checks.json"
+    }
+  ],
+  "metrics": {
+    "iterations": 1,
+    "tokens": 18420,
+    "seconds": 94.5
+  },
+  "errors": []
+}

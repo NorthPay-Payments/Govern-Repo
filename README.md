@@ -45,10 +45,6 @@ Each run also leaves `run_artifacts/<run_id>/final/final.diff` for the human rev
 
 ## The Planner: adapter, plan checks, and the task loop
 
-Team 1 built the Planner to its own contract (a full `ticket`, type `plan_ticket`, `read_paths`,
-errors that may be strings, extra metrics). The manager does NOT ask Team 1 to change anything.
-`adapters/planner.py` translates our standard envelope into Team 1's native v0.1 envelope, and what they
-send back into our standard result:
 
 - we send the full ticket (the text stays data), the repo as a read-only path, and `max_iterations`
   squeezed into their 1-5 range; we never send fields their schema forbids (tested against THEIR schema file)
@@ -99,6 +95,7 @@ both sides. What is frozen, what is not, and the freeze-day checklist are in `do
 - Team 3's sample messages (`tests/fixtures/tester/`) are checked against our validators and `route_tester`.
 
 
+
 ## Files (this is the structure the code needs: run every command from the repo root)
 
     README.md, AI_LOG.md, .gitignore
@@ -112,11 +109,77 @@ both sides. What is frozen, what is not, and the freeze-day checklist are in `do
     human_gate.py     the two approval gates (who, when, why) -> returns the decision
     audit.py          append-only audit log
     run_demo.py       evaluation harness / report card
+    check_real_tester.py   checks that Team 3's REAL Tester plugs in (PASS/FAIL report for Team 3)
     tests/            contract, guardrail, agent, orchestrator, and frozen-contract tests
     tests/fixtures/tester/   Team 3's sample messages (drift detectors)
     tests/fixtures/planner/  Team 1's schemas and sample message (our adapter is checked against them)
     tests/frozen/            the agreed Tester contract snapshot (the lock)
     docs/             contract-freeze.md, ADRs, RFC template
+
+## Plugging in Team 3's real Tester, step by step
+
+The stand-in Tester is the default. To try the real one (it is a pip package from Team 3's repo):
+
+1. Open a terminal in this folder (the repo root). You need Python 3.11+ and git.
+2. Make a clean Python environment so nothing clashes with the other teams' packages:
+
+       python -m venv .venv
+       source .venv/bin/activate          # Windows: .venv\Scripts\activate
+
+3. Install it:
+
+       pip install "git+https://github.com/NorthPay-Payments/Test-Repo.git@COMMIT_ID"
+
+   Replace `COMMIT_ID` with the commit or tag Team 3 tells you to use, so everyone tests the same code.
+   (Without `@COMMIT_ID` you get whatever is newest, which can change under you.) If this asks for a login or says "not found", the repo is private: ask Team 3 for access and sign in to
+   GitHub on your machine (for example `gh auth login`). Never put a token in a file or commit one.
+4. Check it imports: `python -c "from tester_agent.adapter import run; print(run)"`
+5. Run our check. It calls the real Tester exactly the way the manager does, then runs a whole ticket:
+
+       python check_real_tester.py ../Target_Repo
+
+   Every line is PASS, FAIL or INFO. PASS means the Tester follows the contract; the quality of the tests it
+   writes is Team 3's to judge. The script ends with a report to paste to Team 3.
+6. Optional, a whole demo with the real Tester. The switch is an environment variable, not an edit to
+   `orchestrator.py`. Set it in the same terminal, then run (it must be set BEFORE python starts):
+
+       # macOS / Linux / Git Bash
+       NORTHPAY_TESTER=real python run_demo.py ../Target_Repo
+       # Windows PowerShell
+       $env:NORTHPAY_TESTER = "real"; python run_demo.py ../Target_Repo
+       # Windows cmd
+       set NORTHPAY_TESTER=real
+       python run_demo.py ../Target_Repo
+
+   Only `fake` and `real` are accepted; anything else (a typo) stops with an error. Back to the stand-in:
+   close the terminal, or `unset NORTHPAY_TESTER` / `Remove-Item Env:NORTHPAY_TESTER` / `set NORTHPAY_TESTER=`.
+
+   The demo's tickets that make the stand-in misbehave are skipped, and its expected outcomes were written for
+   the stand-in, so a difference is a finding, not always a bug. Use step 5 for the verdict.
+7. If something FAILS, copy the report to Team 3. The Tester starts in mock-model mode; ask them how to turn
+   on Gemini (it needs a `GEMINI_API_KEY` in an environment variable, never in a file).
+
+Why a switch instead of a hard import in `orchestrator.py`: with `NORTHPAY_TESTER=real` the manager does
+`from tester_agent.adapter import run as tester_run`, as Team 3 asked, but everyone without the package (and the
+tests) keeps working with the stand-in.
+
+## Plugging in Team 2's real Builder (through an adapter)
+
+Team 2's Builder is a Python class (`BuilderAgent(llm_client, repo_path).run(task)`), not our `run(task, repo_path,
+config)` function, so the manager talks to it through `adapters/builder.py`. Nothing changes on their side.
+The adapter checks the plan approval first, gives their agent a throwaway copy of the repo (it writes into the
+folder it is given), turns their string errors into `{code, message}`, copies their patch into `artifacts_dir`, and
+**reruns our trusted check commands itself** to write the check report instead of trusting "succeeded".
+
+    pip install "git+https://github.com/NorthPay-Payments/Build-Repo.git@COMMIT_ID"   # ask Team 2 for URL + commit
+    python check_real_builder.py ../Target_Repo            # PASS / FAIL / INFO report to send to Team 2
+    set NORTHPAY_BUILDER=real                              # cmd. PowerShell: $env:NORTHPAY_BUILDER="real"
+    python run_demo.py ../Target_Repo                      # bash: NORTHPAY_BUILDER=real python run_demo.py ...
+
+Same rules as the Tester switch: an environment variable, set before Python starts, no spaces around `=` in cmd,
+only `fake` or `real` accepted. Today their agent has only a deterministic mock model, so this proves the plumbing,
+not real code writing. Known issues are in `docs/` notes for Team 2 (empty `patch.diff`, labels saying contract 1.0
+while code and schemas say 0.1).
 
 ## Swapping in a real agent
 

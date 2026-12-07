@@ -1,0 +1,38 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "builder",
+  "status": "failed",
+  "outputs": {
+    "branch": "np-101/refund-balance",
+    "commit": null,
+    "summary": "Added remaining_refundable_amount calculation in src/northpay/charges.py and unit tests in tests/unit/test_charges.py, but pytest failed on 1 test case because pending refunds were included in the sum of completed refunds. Stopped without committing because constraints.max_iterations is 0 (no repair attempts permitted). Partial diff and check report were captured for triage.",
+    "assumptions": []
+  },
+  "artifacts": [
+    {
+      "type": "diff",
+      "uri": "artifacts/run-0007/t-004/patch.diff"
+    },
+    {
+      "type": "check_report",
+      "uri": "artifacts/run-0007/t-004/checks.json"
+    }
+  ],
+  "metrics": {
+    "iterations": 0,
+    "tokens": 11250,
+    "seconds": 42.3
+  },
+  "errors": [
+    {
+      "code": "CHECK_FAILED",
+      "message": "Command 'pytest -q' exited with code 1: tests/unit/test_charges.py::test_remaining_balance_excludes_pending_refunds expected 7500, got 5000."
+    },
+    {
+      "code": "MAX_ITERATIONS_EXCEEDED",
+      "message": "Repair loop halted with unresolved check failures because constraints.max_iterations is 0."
+    }
+  ]
+}
