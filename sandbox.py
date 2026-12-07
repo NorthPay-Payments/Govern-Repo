@@ -1,7 +1,7 @@
 """
 TOOL GATEWAY (manager side): the only code that touches the NorthPay repo.
 
-It needs a real git repo with a 'main'
+Mirrors how Team 2's Builder works: it needs a real git repo with a 'main'
 branch, clones it into a throwaway workspace, and hands back a PATCH FILE and a
 CHECK REPORT. The manager then applies the patch to its own clean clone for
 testing and review.
@@ -24,11 +24,14 @@ _COMMITTER = ["-c", "user.name=NorthPay Orchestrator",
 
 
 def git(args, cwd, input_text=None, timeout=60):
-    proc = subprocess.run(["git", *args], cwd=cwd, input=input_text, text=True,
+    # Bytes in and out, so Windows line endings (\r\n) in a patch survive untouched. core.autocrlf=false
+    # stops git from "helpfully" rewriting them. Python's text mode would turn \r\n into \n and break patches.
+    data = None if input_text is None else input_text.encode("utf-8")
+    proc = subprocess.run(["git", "-c", "core.autocrlf=false", *args], cwd=cwd, input=data,
                           capture_output=True, timeout=timeout)
     if proc.returncode:
-        raise RuntimeError(proc.stderr.strip() or f"git {' '.join(args)} failed")
-    return proc.stdout
+        raise RuntimeError(proc.stderr.decode("utf-8", "replace").strip() or f"git {' '.join(args)} failed")
+    return proc.stdout.decode("utf-8", "replace")
 
 
 def head_commit(repo):
@@ -77,7 +80,7 @@ def write_artifact(artifacts_dir, run_id, task_id, name, text):
     """Save <artifacts_dir>/<run_id>/<task_id>/<name>; return the uri relative to artifacts_dir."""
     destination = os.path.join(artifacts_dir, run_id, task_id, name)
     os.makedirs(os.path.dirname(destination), exist_ok=True)
-    with open(destination, "w", encoding="utf-8") as f:
+    with open(destination, "w", encoding="utf-8", newline="") as f:  # newline="": keep \r\n exactly
         f.write(text)
     return f"{run_id}/{task_id}/{name}"
 
@@ -92,7 +95,7 @@ def read_artifact(artifacts_dir, uri):
         if not full.startswith(root + os.sep):
             raise RuntimeError(f"artifact path escapes artifacts_dir: {uri}")
         if os.path.isfile(full):
-            with open(full, "r", encoding="utf-8") as f:
+            with open(full, "r", encoding="utf-8", newline="") as f:
                 return f.read()
     raise FileNotFoundError(f"artifact not found: {uri}")
 
