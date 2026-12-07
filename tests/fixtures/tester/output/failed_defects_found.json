@@ -1,0 +1,57 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "tester",
+  "status": "failed",
+  "outputs": {
+    "tests_run": 9,
+    "defects": [
+      {
+        "id": "D1",
+        "severity": "high",
+        "description": "[functional][AC2] Test fails: test_refund_exactly_remaining_balance_is_accepted. Evidence: RefundError: refund exceeds the refundable balance (failed again on 2 re-runs).",
+        "file": "app.py",
+        "line": 27
+      }
+    ],
+    "summary": "Verdict fail: 1 blocking defect. 9 tests run, changed-line coverage 100%."
+  },
+  "artifacts": [
+    {
+      "type": "test_report",
+      "uri": "artifacts/run-0007/t-004/test_report.json"
+    },
+    {
+      "type": "defect_list",
+      "uri": "artifacts/run-0007/t-004/defects.json"
+    },
+    {
+      "type": "coverage_report",
+      "uri": "artifacts/run-0007/t-004/coverage.json"
+    },
+    {
+      "type": "static_analysis",
+      "uri": "artifacts/run-0007/t-004/static_analysis.json"
+    },
+    {
+      "type": "secret_scan",
+      "uri": "artifacts/run-0007/t-004/secret_scan.json"
+    },
+    {
+      "type": "summary",
+      "uri": "artifacts/run-0007/t-004/summary.md"
+    }
+  ],
+  "metrics": {
+    "iterations": 1,
+    "tokens": 0,
+    "seconds": 1.4
+  },
+  "errors": [
+    {
+      "code": "defects_found",
+      "message": "1 blocking defect: D1 (high) against AC2"
+    }
+  ]
+}

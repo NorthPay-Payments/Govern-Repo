@@ -1,0 +1,24 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "tester",
+  "status": "needs_clarification",
+  "outputs": {
+    "tests_run": 0,
+    "defects": [],
+    "summary": "Some acceptance criteria cannot be tested as written."
+  },
+  "artifacts": [],
+  "metrics": {
+    "iterations": 0,
+    "tokens": 0,
+    "seconds": 0.0
+  },
+  "errors": [
+    {
+      "code": "untestable_criterion",
+      "message": "AC1 is not testable as written: uses an unmeasurable term ('fast'). Criterion: \"THE SYSTEM SHALL process refunds fast.\" What exact, observable outcome should a test check?"
+    }
+  ]
+}

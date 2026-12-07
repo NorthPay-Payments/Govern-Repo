@@ -1,0 +1,24 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "tester",
+  "status": "failed",
+  "outputs": {
+    "tests_run": 0,
+    "defects": [],
+    "summary": "Stopped before testing: the workspace is not on the base commit the Orchestrator recorded."
+  },
+  "artifacts": [],
+  "metrics": {
+    "iterations": 0,
+    "tokens": 0,
+    "seconds": 0.1
+  },
+  "errors": [
+    {
+      "code": "commit_mismatch",
+      "message": "workspace HEAD is 1111111111111111111111111111111111111111, expected base_commit 0123456789abcdef0123456789abcdef01234567"
+    }
+  ]
+}

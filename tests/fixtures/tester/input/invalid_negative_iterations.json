@@ -1,0 +1,33 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "tester",
+  "type": "verify_change",
+  "inputs": {
+    "ticket_id": "NP-101",
+    "task_spec": {
+      "id": "T2.1",
+      "title": "Add partial refund validation",
+      "acceptance": [
+        "WHEN a refund exceeds the captured amount minus earlier refunds, THE SYSTEM SHALL return 422."
+      ]
+    },
+    "repo_ref": {
+      "branch": "feature/np-101",
+      "base": "main"
+    }
+  },
+  "constraints": {
+    "allowed_paths": [
+      "app.py",
+      "tests/"
+    ],
+    "no_new_dependencies": true,
+    "max_iterations": -1
+  },
+  "budget": {
+    "max_tokens": 4000,
+    "max_seconds": 60
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "tester",
+  "status": "needs_clarification",
+  "outputs": {
+    "tests_run": 9,
+    "defects": [],
+    "summary": "Verdict inconclusive: 1 test was flaky, so the result cannot be trusted either way."
+  },
+  "artifacts": [
+    {
+      "type": "test_report",
+      "uri": "artifacts/run-0007/t-004/test_report.json"
+    },
+    {
+      "type": "defect_list",
+      "uri": "artifacts/run-0007/t-004/defects.json"
+    },
+    {
+      "type": "coverage_report",
+      "uri": "artifacts/run-0007/t-004/coverage.json"
+    },
+    {
+      "type": "static_analysis",
+      "uri": "artifacts/run-0007/t-004/static_analysis.json"
+    },
+    {
+      "type": "secret_scan",
+      "uri": "artifacts/run-0007/t-004/secret_scan.json"
+    },
+    {
+      "type": "summary",
+      "uri": "artifacts/run-0007/t-004/summary.md"
+    }
+  ],
+  "metrics": {
+    "iterations": 1,
+    "tokens": 0,
+    "seconds": 2.9
+  },
+  "errors": [
+    {
+      "code": "inconclusive",
+      "message": "flaky: test_partial_refund_is_accepted passed 1 of 3 runs; a human should look before this goes back to the Builder or on to merge"
+    }
+  ]
+}
