@@ -3,14 +3,6 @@ THE MANAGER (Team 4's job). Routes work, retries, enforces guardrails,
 asks humans, logs everything. It never looks inside an agent: it sends a task
 envelope (plus trusted configuration) and reads the result envelope.
 
-Flow for one ticket:
-  check ticket -> Planner (through its adapter) -> check the plan -> HUMAN GATE 1
-  -> for EACH task the Planner listed, in order, each one on top of the last:
-        (Builder -> manager verifies the diff AND the check report
-         -> Tester on a clean clone with the diff applied -> route on its result) x up to 3
-        -> commit the Builder's diff, then the Tester's generated tests
-  -> HUMAN GATE 2 (merge) once, with every task's commit listed
-
 """
 import itertools
 import os
@@ -71,17 +63,22 @@ def _planner_agent():
 
 
 def _tester_agent():
-    """The stand-in Tester by default. Set NORTHPAY_TESTER=real to use Team 3's installed package:
-        pip install "git+https://github.com/NorthPay-Payments/Test-Repo.git"
+    """The stand-in Tester by default. Set the environment variable NORTHPAY_TESTER=real to use Team 3's package:
+        pip install "git+https://github.com/NorthPay-Payments/Test-Repo.git@COMMIT_ID"
     Their function has the same signature as ours: run(task, repo_path, config) -> result."""
-    if os.environ.get("NORTHPAY_TESTER", "fake").strip().lower() != "real":
+    choice = os.environ.get("NORTHPAY_TESTER", "fake").strip().lower()
+    if choice not in ("fake", "real"):
+        raise ValueError(f"NORTHPAY_TESTER must be 'fake' or 'real', not {choice!r} (a typo would silently "
+                         "run the stand-in and make you think you tested the real one).")
+    if choice == "fake":
         return tester.run
     try:
         from tester_agent.adapter import run as tester_run
     except ImportError as e:
         raise RuntimeError(
             "NORTHPAY_TESTER=real, but Team 3's package is not installed in this Python. Run:\n"
-            '  pip install "git+https://github.com/NorthPay-Payments/Test-Repo.git"\n'
+            '  pip install "git+https://github.com/NorthPay-Payments/Test-Repo.git@COMMIT_ID"\n'
+            "(ask Team 3 for the commit; check you activated the same virtual environment)\n"
             f"(the import said: {e})") from e
     return tester_run
 
