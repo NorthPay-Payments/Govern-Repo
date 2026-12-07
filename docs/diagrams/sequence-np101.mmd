@@ -1,0 +1,51 @@
+%% Sequence diagram: one run of NP-101 with BOTH approval gates and one failure-and-retry path.
+%% Legend: solid arrow = request or data; dashed arrow = reply; rectangles = alt/loop groups.
+sequenceDiagram
+    autonumber
+    actor TA as Ticket author
+    actor HR as Human reviewer
+    participant OR as Orchestrator
+    participant PL as Planner (Team 1)
+    participant BU as Builder (Team 2)
+    participant TE as Tester (Team 3)
+    participant RP as Sandbox repo copy
+    participant AU as Audit log
+
+    TA->>OR: ticket NP-101 (title, description)
+    OR->>AU: CHECKING_TICKET
+    Note over OR: input guardrail: ticket text is DATA. Injection, secrets, unknown packages are blocked here (RT-1 to RT-4)
+    OR->>AU: PLANNING
+    OR->>PL: task envelope (create_plan) via adapter
+    PL-->>OR: result envelope (plan, builder_tasks, open_questions)
+    Note over OR: plan_problems(): order, size (MAX_TASKS), planned paths never widen allowed_paths
+    OR->>AU: WAITING_PLAN_APPROVAL
+    OR->>HR: GATE 1 PLAN_APPROVAL (plan summary)
+    HR-->>OR: decision (who, when, why)
+    OR->>AU: GATE_PLAN_APPROVAL
+    OR->>RP: prepare_repo (git copy, history starts at main)
+    loop each task in builder_tasks, in order
+        OR->>AU: TASK i OF n
+        OR->>BU: task envelope (implement_task, allowed_paths, budget)
+        BU-->>OR: result envelope (diff, check_report)
+        Note over OR: output guardrails: scope, secret scan, check report must say passed
+        OR->>TE: task envelope (verify_change) on a clean clone plus the uncommitted patch
+        TE-->>OR: result envelope (status, test_report, defect_list, generated_tests)
+        alt failed with defects_found (failure and retry path)
+            OR->>AU: RETRY
+            OR->>BU: task envelope again with repair_context (defects), at most MAX_RETRIES
+            BU-->>OR: new diff
+            OR->>TE: verify_change again
+            TE-->>OR: result envelope (succeeded)
+        else succeeded
+            Note over OR: continue
+        else needs_clarification or blocked_by_guardrail
+            OR->>AU: HUMAN_ATTENTION_NEEDED
+            OR->>HR: attention request (run stops, Builder is never retried)
+        end
+        OR->>RP: COMMITTING (manager commits the Builder diff, then the Tester's tests)
+    end
+    OR->>AU: WAITING_MERGE_APPROVAL
+    OR->>HR: GATE 2 MERGE_APPROVAL (branch, commits, files, final diff)
+    HR-->>OR: decision (who, when, why)
+    OR->>AU: DONE
+    OR-->>TA: outcome (done)

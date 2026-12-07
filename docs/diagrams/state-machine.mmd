@@ -1,0 +1,45 @@
+%% Orchestration state machine. State names are the ones orchestrator.py writes to the audit log;
+%% lowercase terminal names are the outcomes run_ticket() returns. tests/test_diagrams.py keeps this file honest.
+%% Legend: [*] start/end; states marked WAITING_* wait for a HUMAN; MAX_RETRIES=2 means 3 attempts per task.
+stateDiagram-v2
+    [*] --> CHECKING_TICKET
+    CHECKING_TICKET --> PLANNING: ticket is safe
+    CHECKING_TICKET --> blocked_by_guardrail: unsafe ticket (RT-1 to RT-4)
+
+    PLANNING --> WAITING_PLAN_APPROVAL: plan valid
+    PLANNING --> needs_clarification: Planner asks a question (human answers, run restarts)
+    PLANNING --> blocked_by_guardrail: Planner guardrail
+    PLANNING --> failed: invalid plan or Planner failed
+
+    WAITING_PLAN_APPROVAL --> TASK_LOOP: GATE 1 approved
+    WAITING_PLAN_APPROVAL --> rejected_at_plan: GATE 1 rejected
+
+    state TASK_LOOP {
+        [*] --> BUILDING
+        BUILDING --> TESTING: Builder succeeded and passed our checks
+        BUILDING --> task_stop: failed, blocked or needs a human
+        TESTING --> COMMITTING: Tester succeeded
+        TESTING --> BUILDING: defects_found, retry (MAX_RETRIES=2)
+        TESTING --> FAILED_RETRY_LIMIT: still defects after the last retry
+        TESTING --> task_stop: needs_clarification, blocked_by_guardrail or Tester failed
+        COMMITTING --> [*]: next task, or all tasks done
+        FAILED_RETRY_LIMIT --> [*]
+        task_stop --> [*]
+    }
+
+    TASK_LOOP --> WAITING_MERGE_APPROVAL: all tasks committed
+    TASK_LOOP --> failed: a task failed
+    TASK_LOOP --> failed_retry_limit: retries used up
+    TASK_LOOP --> needs_clarification: agent needs a person
+    TASK_LOOP --> blocked_by_guardrail: guardrail stopped a task
+
+    WAITING_MERGE_APPROVAL --> DONE: GATE 2 approved (outcome done)
+    WAITING_MERGE_APPROVAL --> rejected_at_merge: GATE 2 rejected
+
+    DONE --> [*]
+    failed --> [*]
+    failed_retry_limit --> [*]
+    needs_clarification --> [*]
+    blocked_by_guardrail --> [*]
+    rejected_at_plan --> [*]
+    rejected_at_merge --> [*]

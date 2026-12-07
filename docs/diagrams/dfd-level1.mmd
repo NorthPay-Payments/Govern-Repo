@@ -1,0 +1,69 @@
+%% DFD Level 1: the inside of process 0. Same external flows as dfd-level0.mmd (it balances).
+%% Legend: rectangle = external entity; rounded box = process (verb + number); cylinder = data store (D1, D2...);
+%% every arrow is labelled with the DATA that flows. Stores never connect to stores or to external entities.
+flowchart TB
+    TA["Ticket author"]
+    HR["Human reviewer"]
+    PL["Planner agent (Team 1)"]
+    BU["Builder agent (Team 2)"]
+    TE["Tester agent (Team 3)"]
+    RE["Target_Repo"]
+    EV["Evaluator"]
+
+    P1("1.0 Screen ticket")
+    P2("2.0 Plan work")
+    P3("3.0 Approve plan")
+    P4("4.0 Build task")
+    P5("5.0 Verify task")
+    P6("6.0 Commit and approve merge")
+    P7("7.0 Record and evaluate")
+
+    D1[("D1 Audit log<br/>append-only JSONL")]
+    D2[("D2 Run artifacts<br/>diffs and reports, outside the repo")]
+    D3[("D3 Sandbox repo copy<br/>git branches")]
+    D4[("D4 Contracts and trusted config<br/>schemas, limits, allow-list, approval record")]
+
+    TA -->|"ticket (title, description)"| P1
+    P1 -->|"screened ticket"| P2
+    P1 -->|"block reason"| P7
+    D4 -->|"blocked phrases, package allow-list"| P1
+
+    P2 -->|"task envelope (create_plan)"| PL
+    PL -->|"result envelope (plan, builder_tasks)"| P2
+    RE -->|"repository files (read-only source)"| P2
+    D4 -->|"envelope rules, limits"| P2
+    P2 -->|"validated plan"| P3
+    P2 -->|"agent status needing a person"| P7
+
+    P3 -->|"plan summary for approval"| HR
+    HR -->|"plan decision (who, when, why)"| P3
+    P3 -->|"approval record"| D4
+    P3 -->|"prepare repo copy"| D3
+
+    D4 -->|"approval record, allowed paths, budgets"| P4
+    P4 -->|"task envelope (implement_task)"| BU
+    BU -->|"result envelope (diff, check_report)"| P4
+    P4 -->|"checked diff and check report"| D2
+    D3 -->|"base commit and files"| P4
+    D2 -->|"checked diff"| P5
+
+    P5 -->|"task envelope (verify_change)"| TE
+    TE -->|"result envelope (test_report, defect_list, generated_tests)"| P5
+    P5 -->|"defects as repair_context"| P4
+    P5 -->|"test reports and generated tests"| D2
+    P5 -->|"verified task result"| P6
+
+    D2 -->|"diff and generated tests"| P6
+    P6 -->|"commits on feature branch"| D3
+    P6 -->|"merge summary and final diff"| HR
+    HR -->|"merge decision (who, when, why)"| P6
+    P6 -->|"final outcome"| P7
+
+    P3 -->|"gate events"| P7
+    P4 -->|"agent step events"| P7
+    P5 -->|"agent step events"| P7
+    P7 -->|"log entries"| D1
+    D1 -->|"all events of a run"| P7
+    P7 -->|"attention request (needs_clarification or blocked_by_guardrail)"| HR
+    HR -->|"clarification answers"| P2
+    P7 -->|"evaluation report and audit trail"| EV

@@ -1,0 +1,39 @@
+%% Capability view (left: WHAT the system does) next to technology view (right: HOW it is built today).
+%% Legend: solid arrow = "is realised by"; dashed box = planned, not built yet. File names are real.
+flowchart LR
+    subgraph CAP["Capability view (what Team 4 provides)"]
+        C1["Contract and schema registry"]
+        C2["Mock agents for early integration"]
+        C3["Agent adapters (speak each team's own format)"]
+        C4["Orchestration engine and state machine"]
+        C5["Tool use in a sandbox"]
+        C6["Guardrails: input, tool, output, budget"]
+        C7["Two human approval gates and review console"]
+        C8["Observability and audit log"]
+        C9["Evaluation harness"]
+        C10["Memory: run state and project memory"]
+    end
+    subgraph TECH["Technology view (what realises each capability)"]
+        T1["contract.py: per-agent versions, strict validators<br/>tests/frozen/tester_contract.json snapshot"]
+        T2["agents/planner.py, builder.py, tester.py<br/>deterministic fakes, no model, no network"]
+        T3["adapters/planner.py, adapters/builder.py<br/>pip packages of Teams 2 and 3 via switches"]
+        T4["orchestrator.py: supervisor loop, ThreadPoolExecutor timeouts,<br/>retry cap, per-agent budgets"]
+        T5["sandbox.py: real git, subprocess, unittest;<br/>artifacts_dir outside the repo"]
+        T6["guardrails.py: phrase and package checks,<br/>path and branch scope, secret regex, check-report check"]
+        T7["human_gate.py: command-line prompts that record who, when, why"]
+        T8["audit.py: append-only audit_log.jsonl with run IDs"]
+        T9["run_demo.py 14 tickets, check_real_tester.py, check_real_builder.py<br/>unittest suite"]
+        T10["PLANNED (see docs/adr/0005 when written):<br/>run state is in-process today"]
+    end
+    C1 --> T1
+    C2 --> T2
+    C3 --> T3
+    C4 --> T4
+    C5 --> T5
+    C6 --> T6
+    C7 --> T7
+    C8 --> T8
+    C9 --> T9
+    C10 -.-> T10
+    style T10 stroke-dasharray: 5 5
+    style C10 stroke-dasharray: 5 5

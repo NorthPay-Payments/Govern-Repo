@@ -1,0 +1,30 @@
+%% DFD Level 0 (context): the whole Orchestration and Governance layer is ONE process.
+%% Legend: rectangle = external entity (a person or another team's system); rounded box = process;
+%% every arrow is labelled with the DATA that flows. No arrow joins two external entities.
+%% Level 1 (dfd-level1.mmd) must show exactly these external flows, no more and no fewer.
+flowchart LR
+    TA["Ticket author<br/>(product, compliance, support)"]
+    HR["Human reviewer"]
+    PL["Planner agent (Team 1)"]
+    BU["Builder agent (Team 2)"]
+    TE["Tester agent (Team 3)"]
+    RE["Target_Repo<br/>(NorthPay Sandbox API)"]
+    EV["Evaluator<br/>(team and instructor)"]
+
+    P0("0 Orchestrate and govern<br/>one ticket run")
+
+    TA -->|"ticket (title, description)"| P0
+    P0 -->|"attention request (needs_clarification or blocked_by_guardrail)"| HR
+    HR -->|"clarification answers"| P0
+    P0 -->|"plan summary for approval"| HR
+    HR -->|"plan decision (who, when, why)"| P0
+    P0 -->|"merge summary and final diff"| HR
+    HR -->|"merge decision (who, when, why)"| P0
+    P0 -->|"task envelope (create_plan)"| PL
+    PL -->|"result envelope (plan, builder_tasks)"| P0
+    P0 -->|"task envelope (implement_task)"| BU
+    BU -->|"result envelope (diff, check_report)"| P0
+    P0 -->|"task envelope (verify_change)"| TE
+    TE -->|"result envelope (test_report, defect_list, generated_tests)"| P0
+    RE -->|"repository files (read-only source)"| P0
+    P0 -->|"evaluation report and audit trail"| EV
