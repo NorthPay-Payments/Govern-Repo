@@ -1,0 +1,33 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-001",
+  "agent": "planner",
+  "type": "plan_ticket",
+  "inputs": {
+    "ticket": {
+      "ticket_id": "NP-101",
+      "title": "Add partial refunds",
+      "description": "Add POST /payments/{id}/refunds so merchants can refund part of a captured payment. A refund may not exceed the captured amount minus earlier refunds.",
+      "source": "product"
+    },
+    "repo_ref": {
+      "path": null,
+      "url": "TBD (instructor repo)",
+      "branch": "main"
+    },
+    "clarifications": []
+  },
+  "constraints": {
+    "max_iterations": 2,
+    "read_paths": [
+      "app/",
+      "tests/",
+      "README.md"
+    ]
+  },
+  "budget": {
+    "max_tokens": 60000,
+    "max_seconds": 300
+  }
+}

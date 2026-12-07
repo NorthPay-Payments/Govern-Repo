@@ -1,0 +1,219 @@
+{
+  "$defs": {
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_tokens": {
+          "default": 60000,
+          "exclusiveMinimum": 0,
+          "title": "Max Tokens",
+          "type": "integer"
+        },
+        "max_seconds": {
+          "default": 300,
+          "exclusiveMinimum": 0,
+          "title": "Max Seconds",
+          "type": "number"
+        }
+      },
+      "title": "Budget",
+      "type": "object"
+    },
+    "Constraints": {
+      "additionalProperties": false,
+      "properties": {
+        "max_iterations": {
+          "default": 2,
+          "description": "Plan repair attempts.",
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Max Iterations",
+          "type": "integer"
+        },
+        "read_paths": {
+          "description": "Repository paths the Planner may read. The Planner never writes.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Read Paths",
+          "type": "array"
+        },
+        "approved_dependencies": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the default dependency allow-list.",
+          "title": "Approved Dependencies"
+        }
+      },
+      "title": "Constraints",
+      "type": "object"
+    },
+    "PlanInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "ticket": {
+          "$ref": "#/$defs/Ticket"
+        },
+        "repo_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepoRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "clarifications": {
+          "description": "Human answers to earlier open questions, appended on a re-run.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Clarifications",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ticket"
+      ],
+      "title": "PlanInputs",
+      "type": "object"
+    },
+    "RepoRef": {
+      "additionalProperties": false,
+      "description": "Read-only repository context. `path` is a local checkout; `url` is informational.",
+      "properties": {
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "branch": {
+          "default": "main",
+          "title": "Branch",
+          "type": "string"
+        }
+      },
+      "title": "RepoRef",
+      "type": "object"
+    },
+    "Ticket": {
+      "additionalProperties": false,
+      "properties": {
+        "ticket_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Ticket Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 20000,
+          "title": "Description",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "product | compliance | support | ...",
+          "title": "Source"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "title"
+      ],
+      "title": "Ticket",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "run_id": {
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "task_id": {
+      "minLength": 1,
+      "title": "Task Id",
+      "type": "string"
+    },
+    "agent": {
+      "const": "planner",
+      "title": "Agent",
+      "type": "string"
+    },
+    "type": {
+      "const": "plan_ticket",
+      "title": "Type",
+      "type": "string"
+    },
+    "inputs": {
+      "$ref": "#/$defs/PlanInputs"
+    },
+    "constraints": {
+      "$ref": "#/$defs/Constraints"
+    },
+    "budget": {
+      "$ref": "#/$defs/Budget"
+    }
+  },
+  "required": [
+    "contract_version",
+    "run_id",
+    "task_id",
+    "agent",
+    "type",
+    "inputs"
+  ],
+  "title": "TaskEnvelope",
+  "type": "object"
+}
