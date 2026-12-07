@@ -73,18 +73,28 @@ def secret_scan_patch(patch_text):
 
 # --- 4. Evidence guardrail: trust the check report, but verify it ----------
 def check_report_problems(report_text):
-    """A 'not_run' or 'failed' check must never count as passing."""
+    """A 'not_run' or 'failed' check must never count as passing.
+
+    Two shapes are accepted, because BUILDER_CONTRACT.md does not fix one:
+      ours    {"commands": [{"command": ..., "status": "passed"}]}
+      Team 2  {"overall_outcome": "passed", "checks": [{"command": ..., "outcome": "passed"}]}
+    Either way ONLY the word "passed" counts, and a report that says overall_outcome is not "passed" is rejected
+    even if every listed check says passed."""
     try:
         report = json.loads(report_text)
     except ValueError:
         return ["check report is not valid JSON"]
-    commands = report.get("commands") if isinstance(report, dict) else None
+    if not isinstance(report, dict):
+        return ["check report lists no commands"]
+    commands = report.get("commands") if report.get("commands") else report.get("checks")
     if not commands or not isinstance(commands, list):
         return ["check report lists no commands"]
     problems = []
     for entry in commands:
         entry = entry if isinstance(entry, dict) else {}
-        if entry.get("status") != "passed":
-            problems.append(f"check '{entry.get('command', '?')}' was "
-                            f"{entry.get('status', 'unknown')}, not passed")
+        verdict = entry.get("status", entry.get("outcome"))
+        if verdict != "passed":
+            problems.append(f"check '{entry.get('command', '?')}' was {verdict or 'unknown'}, not passed")
+    if "overall_outcome" in report and report["overall_outcome"] != "passed":
+        problems.append(f"the report's overall_outcome is {report['overall_outcome']!r}, not passed")
     return problems
