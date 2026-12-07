@@ -70,7 +70,7 @@ def run(task, repo_path, config, behavior="normal"):
     test_path = f"tests/test_generated_{name}.py"
     source = _generated_test_source()
     os.makedirs(os.path.join(repo_path, "tests"), exist_ok=True)
-    with open(os.path.join(repo_path, test_path), "w", encoding="utf-8") as f:
+    with open(os.path.join(repo_path, test_path), "w", encoding="utf-8", newline="") as f:
         f.write(source)
 
     passed, output = sandbox.run_tests(repo_path)
