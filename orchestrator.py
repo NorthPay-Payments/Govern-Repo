@@ -11,6 +11,7 @@ Flow for one ticket:
         -> commit the Builder's diff, then the Tester's generated tests
   -> HUMAN GATE 2 (merge) once, with every task's commit listed
 
+
 """
 import itertools
 import os
@@ -50,7 +51,9 @@ CONSTRAINTS = {
 # The Planner and Builder values are demo placeholders: set them from their own contracts.
 BUDGET = {"max_tokens": 4000, "max_seconds": DEFAULT_MAX_SECONDS}
 AGENT_BUDGETS = {
-    "planner": dict(BUDGET),
+    # Team 1's README: the real Planner needs at least 30,000 tokens and 300 s (a Gemini run uses 3,700 to 6,800
+    # tokens, and waiting out overload retries has taken 322 s). With less it stops with budget_exceeded.
+    "planner": {"max_tokens": 30000, "max_seconds": 300},
     "builder": dict(BUDGET),
     "tester": {"max_tokens": 20000, "max_seconds": 120},
 }

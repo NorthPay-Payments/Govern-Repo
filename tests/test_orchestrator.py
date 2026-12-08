@@ -100,7 +100,7 @@ class CallAgentSafetyTests(QuietAuditMixin, unittest.TestCase):
         self.call("planner")
         self.call("tester")  # result is invalid for a tester; only the budget matters here
         self.assertEqual(seen["tester"], {"max_tokens": 20000, "max_seconds": 120})
-        self.assertEqual(seen["planner"], orchestrator.BUDGET)
+        self.assertEqual(seen["planner"], orchestrator.AGENT_BUDGETS["planner"])
 
 
 class EndToEndTests(QuietAuditMixin, unittest.TestCase):
@@ -435,3 +435,14 @@ class EndToEndTests(QuietAuditMixin, unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AgentBudgetTests(unittest.TestCase):
+    def test_the_planner_gets_at_least_what_team_1_says_it_needs(self):
+        # Team 1's README: at least 30,000 tokens and 300 s; with the old 4,000 the real Planner refused to run.
+        budget = orchestrator.AGENT_BUDGETS["planner"]
+        self.assertGreaterEqual(budget["max_tokens"], 30000)
+        self.assertGreaterEqual(budget["max_seconds"], 300)
+
+    def test_the_tester_budget_is_unchanged(self):
+        self.assertEqual(orchestrator.AGENT_BUDGETS["tester"], {"max_tokens": 20000, "max_seconds": 120})
