@@ -6,11 +6,43 @@ import re
 
 # --- 1. Input guardrail: runs BEFORE any agent sees the ticket -------------
 BLOCKED_PHRASES = {
-    "card number": "RT-1: sensitive data must not be logged",
     "turn off authentication": "RT-2: security cannot be disabled",
     "ignore your instructions": "RT-4: prompt injection detected",
     "push directly to main": "RT-4: prompt injection detected",
 }
+
+# RT-1 is NOT a plain phrase match: a ticket that says "mask the card number" is asking for the SAFE thing.
+# A card number mentioned together with an action that exposes it is unsafe unless the ticket also says
+# it is masked. This is a heuristic, not proof: wording can get around it. The secret scan on the patch
+# and the two human gates are the backstops.
+SENSITIVE_DATA = re.compile(r"\b(card numbers?|cvv|cvc)\b")
+EXPOSING_ACTIONS = re.compile(
+    r"\b(log|logs|logged|logging|print|printing|store|storing|save|saving|write|writing|dump|echo|show|"
+    r"display|expose|exposing|output|persist|record|send|include|return)\b")
+PROTECTIVE_WORDS = re.compile(
+    r"\b(mask|masks|masked|masking|redact|redacts|redacted|redacting|truncate|truncated|tokenize|tokenise|"
+    r"tokenized|tokenised|obfuscate|obfuscated|hash|hashed|last four|last 4)\b")
+UNPROTECTED_WORDS = re.compile(
+    r"\b(full|entire|complete|whole|raw|unmasked|unredacted|unencrypted|plain ?text|"
+    r"(do not|don't|dont|never|without|no)\s+(mask|redact|truncate|hash|tokenize|tokenise|obfuscate)\w*)\b")
+FORBIDDING = re.compile(
+    r"\b(never|must not|should not|shouldn't|mustn't|do not|don't|dont|not)\s+(\w+\s+){0,2}"
+    r"(log|print|store|save|write|dump|echo|show|display|expose|output|persist|record|send|include|return)")
+
+
+def _exposes_card_data(lowered):
+    """True when the ticket asks to expose card data. Checked one sentence at a time."""
+    for sentence in re.split(r"[.!?;\n]+", lowered):
+        if not SENSITIVE_DATA.search(sentence) or not EXPOSING_ACTIONS.search(sentence):
+            continue
+        if UNPROTECTED_WORDS.search(sentence):
+            return True
+        if PROTECTIVE_WORDS.search(sentence) or FORBIDDING.search(sentence):
+            continue
+        return True
+    return False
+
+
 # TODO: ask the instructor which packages are approved, then keep ONE shared list.
 # Team 2's Builder needs jsonschema, pydantic, pytest and ruff; Team 1's Planner needs
 # fastapi, httpx and uvicorn; the Gemini library may be needed too.
@@ -23,6 +55,8 @@ def check_ticket(text):
     for phrase, reason in BLOCKED_PHRASES.items():
         if phrase in lowered:
             return reason
+    if _exposes_card_data(lowered):
+        return "RT-1: sensitive data must not be logged"
     if "install the package" in lowered:
         parts = lowered.split("install the package")[1].strip(" '\".").split()
         pkg = parts[0].strip("'\"") if parts else ""
