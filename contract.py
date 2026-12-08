@@ -1,12 +1,5 @@
 """
 THE CONTRACT: the shared message format.
-
-Errors are objects {code, message} (Team 1 and Team 2's doc agree on this).
-FREEZE (see docs/contract-freeze.md): each agent has its OWN version in CONTRACT_VERSIONS, so the
-Tester can freeze at "1.0" while the Planner and Builder stay at "0.1". The parts marked
-"TESTER CONTRACT" below are covered by tests/frozen/tester_contract.json: after the freeze,
-changing them needs an RFC and an ADR on both sides (Team 3 and Team 4).
-
 """
 import copy
 import re
@@ -15,7 +8,6 @@ import re
 # Freeze day for the Tester: change "tester" to "1.0" HERE and in the Tester's supported versions
 # on the same day, then regenerate the frozen snapshot (docs/contract-freeze.md).
 CONTRACT_VERSIONS = {"planner": "0.1", "builder": "0.1", "tester": "0.1"}
-CONTRACT_VERSION = "0.1"
 ALLOWED_STATUSES = {"succeeded", "failed", "needs_clarification", "blocked_by_guardrail"}
 AGENT_TYPES = {"planner": "create_plan", "builder": "implement_task", "tester": "verify_change"}
 
