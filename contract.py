@@ -10,6 +10,7 @@ import re
 CONTRACT_VERSIONS = {"planner": "0.1", "builder": "0.1", "tester": "0.1"}
 ALLOWED_STATUSES = {"succeeded", "failed", "needs_clarification", "blocked_by_guardrail"}
 AGENT_TYPES = {"planner": "create_plan", "builder": "implement_task", "tester": "verify_change"}
+CONTRACT_VERSION = "0.1"
 
 ARTIFACT_DIFF = "diff"
 ARTIFACT_CHECK_REPORT = "check_report"
