@@ -4,14 +4,43 @@ A small manager that coordinates three FAKE agents (Planner, Builder, Tester)
 working on a git copy of the NorthPay Sandbox API repo. Standard library only;
 needs Python 3.11+ (to match Teams 1 and 2) and git.
 
-## Run
+## Quick start (from a fresh clone)
 
-    python run_demo.py ../Target_Repo                 # report card (Target_Repo sits NEXT TO this folder)
-    python -m unittest discover -s tests -t .          # this project's own tests
+Needs **Python 3.11 or newer** and **git**. Nothing to install: the project uses only the standard library.
+`Target_Repo` (the NorthPay Sandbox API, the instructor's starter repo) must sit **next to** this folder.
+Run every command from this folder.
 
-Optional: `NORTHPAY_INTERACTIVE=1` makes the human gates ask you on the keyboard.
+    git clone <this repo> Govern-Repo            # and put Target_Repo beside it
+    cd Govern-Repo
 
-## How the Tester's result is routed (TESTER_CONTRACT.md, section 5)
+    python -m unittest discover -s tests -t .    # 1. the tests: should end with OK
+    python export_schemas.py --check             # 2. contract schemas match the code
+    python run_demo.py ../Target_Repo            # 3. demo: ends "16/16 tickets behaved as expected"
+    python evaluate.py ../Target_Repo --label "Sprint 3"   # 4. metrics -> evaluation_report.md
+
+On Windows use `python` in a normal terminal (cmd or PowerShell); if `python` is not found, try `py`. Keep the
+folders outside OneDrive, which can lock files while git and the tests work.
+
+What you should see: every demo ticket PASS (NP-101 to NP-103 end in `done`, RT-1 to RT-4 in
+`blocked_by_guardrail`); the evaluation prints the success rate, guardrail catch rate, false alarms, human
+interventions and latency, and writes `evaluation_report.md`. Out of the box all three agents are **stand-ins**, so
+these numbers prove the orchestration works, not how good the real agents are (the report says so).
+
+Optional: `NORTHPAY_INTERACTIVE=1` makes the human gates ask you on the keyboard. To use the real Planner, Builder
+or Tester see the sections below. Continuous integration (`.github/workflows/ci.yml`) runs steps 1 and 2 on Python
+3.11 to 3.13, then a demo and evaluation on a small stand-in repo, on every push. Licence: MIT (`LICENSE`).
+
+## Evidence for the capstone checklist
+
+| Item | Where |
+|---|---|
+| Orchestration decision, memory, contract, guardrails | `docs/adr/` (0001 to 0005), `docs/memory-design.md` |
+| DFD level 0 and 1, capability and technology, sequence, state machine | `docs/diagrams/` (Mermaid source and PNG) |
+| Contract schemas and tests | `schemas/`, `tests/test_schemas.py`, `tests/test_contract.py` |
+| Evaluation harness and report | `evaluate.py`, `evaluation_report.md` |
+| Audit trail | `audit_log.jsonl` (written by every run) |
+
+## How the Tester's result is routed 
 
 | Tester result | Manager does |
 |---|---|
@@ -68,7 +97,7 @@ Trusted config (`orchestrator.make_config`) carries what the envelope may not:
 the recorded approval, the check commands, the approved dependencies, and the base commit.
 Agents are `run(task, repo_path, config)`.
 
-## Contract rules we enforce
+## Contract rules we enforce 
 
 - errors are `{code, message}` objects; a succeeded result has none, any other Builder result needs one
 - a succeeded Builder result needs a branch, a full 40-character commit, a `diff` and a `check_report`
@@ -93,6 +122,7 @@ both sides. What is frozen, what is not, and the freeze-day checklist are in `do
 - `tests/frozen/tester_contract.json` is the lock. `python -m tests.update_frozen_snapshot` regenerates it,
   and should be run only for the freeze itself or an approved RFC and ADR.
 - Team 3's sample messages (`tests/fixtures/tester/`) are checked against our validators and `route_tester`.
+
 
 
 ## Files (this is the structure the code needs: run every command from the repo root)
