@@ -36,3 +36,33 @@ commands stay in config and are not frozen. Details: `docs/contract-freeze.md`.
 | 5 | Changed-line detection works on an uncommitted patch on top of `main` (our hand-off) | n/a | Team 3 answers |
 | 6 | The Builder's `repair_context` field is in Team 2's contract | We send it | Team 2 confirms |
 | 7 | Team 3's contract tests pass against the real `adapter.run` | n/a | Team 3 |
+
+## Check on 2026-12-08 (Team 4 read Team 3's `main` and ran its contract tests)
+Team 3 said every condition above is now on their `main`. We checked their zip of `main` (its `contracts/TESTER_CONTRACT.md`,
+sample messages, `adapter.py` and `pipeline.py`) and ran `tests/contract` from it.
+
+| # | Condition | Result | Evidence |
+|---|---|---|---|
+| 1 | One artifact URI convention | Confirmed in text and samples | URIs are relative to `artifacts_dir` (section 6 answer 6; `samples/output/succeeded.json` uses `run-0007/t-004/...`) |
+| 2 | Lowercase manager codes | Confirmed in text | Section 1 lists `agent_timeout`, `agent_error`, `agent_protocol_error` |
+| 3 | Code for a bad `artifacts_dir` | Confirmed in code | `adapter.py` returns `failed` / `artifacts_dir_invalid` |
+| 4 | `blocked_by_guardrail` goes to a human | Confirmed in text | Section 5 and section 6 answer 1 |
+| 5 | Changed lines on an uncommitted patch | **Not verified** | Described in section 4, but `pipeline.py` does not call that code yet |
+| 6 | `repair_context` in Team 2's contract | **Open** | Team 2 has not confirmed |
+| 7 | Contract tests pass against the real `adapter.run` | Confirmed | `tests/contract`: 83 passed, 10 expected failures, with their pinned copy of our `contract.py` |
+
+What the check also found:
+- **The Tester is still a walking skeleton.** After the approval and testability checks, `pipeline.run` always returns
+  `needs_clarification` / `inconclusive` ("Verification checks are not implemented yet"). We saw the same on both
+  `fix/packaged-config` and `main` through `check_real_tester.py`. The 10 expected failures in their tests are the
+  behaviours not built yet (protected branch, commit mismatch, budget, injection test, generated tests, mutation).
+  The contract is therefore agreed, but no real pass or fail verdict has crossed it.
+- **Their pinned copy of our `contract.py` is out of date.** Run against our current `contract.py`, 82 of 83 pass.
+  The one failure is a rename on our side: `CONTRACT_VERSION` became the per-agent `CONTRACT_VERSIONS`. Team 3 should
+  refresh the pinned copy and read `CONTRACT_VERSIONS["tester"]`.
+- **What "1.0" means differs.** Team 3 calls the document 1.0 and keeps `contract_version` at "0.1" inside every
+  envelope. This ADR and `docs/contract-freeze.md` planned to change the envelope version to "1.0". Team 3's way avoids
+  breaking the other agents. Decision needed from Team 4 and Team 3: adopt it, then update the freeze document and
+  ADR 0005 to match.
+
+Status stays **Proposed** until condition 5 is shown by a real verdict, Team 2 answers condition 6, and the version question is settled.
