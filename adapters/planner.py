@@ -1,10 +1,9 @@
 """PLANNER ADAPTER (manager side). Translates between OUR standard envelope and Team 1's NATIVE v0.1 envelope.
-
-Nothing Team 1 sends is dropped: the full native result is saved as an artifact.
 """
 import json
 import os
 import shlex
+import sys
 import subprocess
 import tempfile
 
@@ -100,7 +99,10 @@ def cli_transport(command, llm="mock", timeout=300):
             path = os.path.join(tmp, "task.json")
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(native_task, f)
-            argv = [*shlex.split(command), "--llm", llm]
+            parts = shlex.split(command)
+            if parts and parts[0] == "python":
+                parts[0] = sys.executable  # the Python running us (your venv), not whichever 'python' Windows finds first
+            argv = [*parts, "--llm", llm]
             if artifacts_dir:
                 argv += ["--artifacts", artifacts_dir]
             argv += ["run", path, "--format", "json"]
