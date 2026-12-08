@@ -45,10 +45,6 @@ Each run also leaves `run_artifacts/<run_id>/final/final.diff` for the human rev
 
 ## The Planner: adapter, plan checks, and the task loop
 
-Team 1 built the Planner to its own contract (a full `ticket`, type `plan_ticket`, `read_paths`,
-errors that may be strings, extra metrics). The manager does NOT ask Team 1 to change anything.
-`adapters/planner.py` translates our standard envelope into Team 1's native v0.1 envelope, and what they
-send back into our standard result:
 
 - we send the full ticket (the text stays data), the repo as a read-only path, and `max_iterations`
   squeezed into their 1-5 range; we never send fields their schema forbids (tested against THEIR schema file)
@@ -183,6 +179,15 @@ Same rules as the Tester switch: an environment variable, set before Python star
 only `fake` or `real` accepted. Today their agent has only a deterministic mock model, so this proves the plumbing,
 not real code writing. Known issues are in `docs/` notes for Team 2 (empty `patch.diff`, labels saying contract 1.0
 while code and schemas say 0.1).
+
+## Contract schemas
+
+    python export_schemas.py            # write schemas/*.schema.json from contract.py
+    python export_schemas.py --check    # exit 1 if they differ (the tests do this too)
+
+Six files: a task and a result schema for the planner, builder and tester. They are generated, so edit `contract.py`,
+not the files. Each agent's freeze to v1.0 is described in `docs/contract-freeze.md` and ADR 0005 (today all three are
+still 0.1, so the status is "schemas published, freeze pending").
 
 ## Evaluation (capstone section 10)
 

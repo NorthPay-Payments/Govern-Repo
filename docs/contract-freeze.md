@@ -47,3 +47,10 @@ the approved-package list, and bug fixes that do not change the message format.
 4. Tag both repos (for example `contract-tester-v1.0`) and announce it in the Scrum of Scrums.
 
 The Planner and Builder keep their own versions (`0.1`) until their teams freeze.
+
+## Schema files (all three agents)
+
+`schemas/` holds a task and a result JSON Schema per agent. They are generated from `contract.py` by
+`export_schemas.py`, so they cannot drift from the code. `python export_schemas.py --check` (also run by the tests)
+fails if they are stale. After an agent's freeze, a diff in its schema files is exactly the change that needs an RFC
+and an ADR. A schema checks shape only; rules across fields stay in `contract.py`. See ADR 0005.
