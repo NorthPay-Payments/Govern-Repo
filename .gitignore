@@ -7,3 +7,7 @@ sandbox_runs/
 project_memory.jsonl
 project_memory.jsonl.tmp
 .env
+
+evaluation_audit_log.jsonl
+evaluation_report.md
+evaluation_results.json

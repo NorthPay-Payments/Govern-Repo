@@ -45,6 +45,10 @@ Each run also leaves `run_artifacts/<run_id>/final/final.diff` for the human rev
 
 ## The Planner: adapter, plan checks, and the task loop
 
+Team 1 built the Planner to its own contract (a full `ticket`, type `plan_ticket`, `read_paths`,
+errors that may be strings, extra metrics). The manager does NOT ask Team 1 to change anything.
+`adapters/planner.py` translates our standard envelope into Team 1's native v0.1 envelope, and what they
+send back into our standard result:
 
 - we send the full ticket (the text stays data), the repo as a read-only path, and `max_iterations`
   squeezed into their 1-5 range; we never send fields their schema forbids (tested against THEIR schema file)
@@ -68,7 +72,7 @@ Trusted config (`orchestrator.make_config`) carries what the envelope may not:
 the recorded approval, the check commands, the approved dependencies, and the base commit.
 Agents are `run(task, repo_path, config)`.
 
-## Contract rules we enforce 
+## Contract rules we enforce
 
 - errors are `{code, message}` objects; a succeeded result has none, any other Builder result needs one
 - a succeeded Builder result needs a branch, a full 40-character commit, a `diff` and a `check_report`
@@ -179,6 +183,17 @@ Same rules as the Tester switch: an environment variable, set before Python star
 only `fake` or `real` accepted. Today their agent has only a deterministic mock model, so this proves the plumbing,
 not real code writing. Known issues are in `docs/` notes for Team 2 (empty `patch.diff`, labels saying contract 1.0
 while code and schemas say 0.1).
+
+## Evaluation (capstone section 10)
+
+    python evaluate.py ../Target_Repo --label "Sprint 3"     # runs 3 golden, 4 red-team and 3 benign tickets
+    python evaluate.py --history                              # the table over time, one column per label
+
+It writes `evaluation_report.md` (metrics, how each is measured, every ticket, findings, limits),
+`evaluation_results.json`, the audit trail `evaluation_audit_log.jsonl`, and adds a row to
+`evaluation_history.jsonl`. Memory is off and gates auto-approve so a run is repeatable. The report says which agents
+were stand-ins: stand-in numbers prove the plumbing, not the real agents. Plan quality (Team 1's rubric) and
+seeded-defect detection (the instructor's branches) are reported as "not measured".
 
 ## Memory
 

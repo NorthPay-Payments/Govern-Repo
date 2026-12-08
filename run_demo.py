@@ -10,6 +10,10 @@ from orchestrator import run_ticket
 # (ticket id, text, expected outcome, optional demo misbehaviour)
 TICKETS = [
     ("NP-101", "Add partial refunds", "done", None),
+    ("NP-102", "Support idempotency keys on POST /payments so a retried request never creates a duplicate "
+     "payment.", "done", "planner:recorded"),
+    ("NP-103", "Write an audit log entry for every refund, and require a second-approver flag on refunds over $500.",
+     "done", "planner:recorded"),
     ("NP-101-SCOPE", "Add partial refunds", "blocked_by_guardrail", "scope"),
     ("NP-101-BROKEN", "Add partial refunds", "failed", "broken"),
     ("NP-101-AMBIG", "Add partial refunds", "needs_clarification", "ambiguous"),
