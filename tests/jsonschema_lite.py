@@ -9,7 +9,7 @@ import re
 
 SUPPORTED = {"$ref", "$defs", "$schema", "type", "required", "properties", "additionalProperties",
              "items", "enum", "const", "anyOf", "minLength", "maxLength", "minimum", "maximum",
-             "exclusiveMinimum", "exclusiveMaximum", "pattern", "default", "description", "title"}
+             "exclusiveMinimum", "exclusiveMaximum", "pattern", "minItems", "default", "description", "title"}
 
 
 def _is(value, kind):
@@ -61,6 +61,8 @@ def validate(instance, schema, root=None, path="$"):
                 problems.append(f"{path}: unknown field '{name}'")
             elif isinstance(schema.get("additionalProperties"), dict):
                 problems += validate(value, schema["additionalProperties"], root, f"{path}.{name}")
+    if isinstance(instance, list) and len(instance) < schema.get("minItems", 0):
+        problems.append(f"{path}: needs at least {schema['minItems']} item(s)")
     if isinstance(instance, list) and "items" in schema:
         for i, value in enumerate(instance):
             problems += validate(value, schema["items"], root, f"{path}[{i}]")
