@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What the orchestrator sends to the planner. Generated from contract.py by export_schemas.py; do not edit by hand.",
+  "properties": {
+    "agent": {
+      "const": "planner",
+      "type": "string"
+    },
+    "budget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_seconds": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "max_tokens": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_seconds",
+        "max_tokens"
+      ],
+      "type": "object"
+    },
+    "constraints": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_paths": {
+          "items": {
+            "minLength": 1,
+            "pattern": "^(?![/\\\\])(?![A-Za-z]:)(?!(.*[/\\\\])?\\.\\.([/\\\\]|$))[^\\u0000]+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "max_iterations": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "no_new_dependencies": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "contract_version": {
+      "const": "0.1",
+      "type": "string"
+    },
+    "inputs": {
+      "additionalProperties": false,
+      "properties": {
+        "clarifications": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "repo_ref": {
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "branch": {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "base",
+            "branch"
+          ],
+          "type": "object"
+        },
+        "ticket": {
+          "additionalProperties": false,
+          "properties": {
+            "description": {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            "source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ticket_id": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "ticket_id",
+            "title"
+          ],
+          "type": "object"
+        },
+        "ticket_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repo_ref",
+        "ticket",
+        "ticket_id"
+      ],
+      "type": "object"
+    },
+    "run_id": {
+      "pattern": "^run-[0-9]+$",
+      "type": "string"
+    },
+    "task_id": {
+      "pattern": "^t-[0-9]+$",
+      "type": "string"
+    },
+    "type": {
+      "const": "create_plan",
+      "type": "string"
+    }
+  },
+  "required": [
+    "agent",
+    "budget",
+    "constraints",
+    "contract_version",
+    "inputs",
+    "run_id",
+    "task_id",
+    "type"
+  ],
+  "title": "planner task envelope (contract 0.1)",
+  "type": "object"
+}

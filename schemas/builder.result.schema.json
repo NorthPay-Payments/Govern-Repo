@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What the builder returns to the orchestrator. Generated from contract.py by export_schemas.py; do not edit by hand.",
+  "properties": {
+    "agent": {
+      "const": "builder",
+      "type": "string"
+    },
+    "artifacts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "uri": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "uri"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "contract_version": {
+      "const": "0.1",
+      "type": "string"
+    },
+    "errors": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "message": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "iterations": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seconds": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "tokens": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iterations",
+        "seconds",
+        "tokens"
+      ],
+      "type": "object"
+    },
+    "outputs": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "assumptions",
+        "branch",
+        "commit",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "run_id": {
+      "pattern": "^run-[0-9]+$",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "blocked_by_guardrail",
+        "failed",
+        "needs_clarification",
+        "succeeded"
+      ],
+      "type": "string"
+    },
+    "task_id": {
+      "pattern": "^t-[0-9]+$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "agent",
+    "artifacts",
+    "contract_version",
+    "errors",
+    "metrics",
+    "outputs",
+    "run_id",
+    "status",
+    "task_id"
+  ],
+  "title": "builder result envelope (contract 0.1)",
+  "type": "object"
+}

@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What the planner returns to the orchestrator. Generated from contract.py by export_schemas.py; do not edit by hand.",
+  "properties": {
+    "agent": {
+      "const": "planner",
+      "type": "string"
+    },
+    "artifacts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "uri": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "uri"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "contract_version": {
+      "const": "0.1",
+      "type": "string"
+    },
+    "errors": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "message": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "iterations": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "llm_calls": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seconds": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "tokens": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iterations",
+        "seconds",
+        "tokens"
+      ],
+      "type": "object"
+    },
+    "outputs": {
+      "additionalProperties": false,
+      "properties": {
+        "builder_tasks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "depends_on": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "paths": {
+                "type": "array"
+              },
+              "story_id": {},
+              "task_spec": {
+                "additionalProperties": false,
+                "properties": {
+                  "acceptance": {
+                    "items": {
+                      "minLength": 1,
+                      "pattern": "\\S",
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "id": {
+                    "minLength": 1,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "title": {
+                    "minLength": 1,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "acceptance",
+                  "id",
+                  "title"
+                ],
+                "type": "object"
+              },
+              "test": {},
+              "ticket_id": {}
+            },
+            "required": [
+              "depends_on",
+              "task_spec"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "open_questions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "plan": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "builder_tasks",
+        "open_questions",
+        "plan"
+      ],
+      "type": "object"
+    },
+    "run_id": {
+      "pattern": "^run-[0-9]+$",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "blocked_by_guardrail",
+        "failed",
+        "needs_clarification",
+        "succeeded"
+      ],
+      "type": "string"
+    },
+    "task_id": {
+      "pattern": "^t-[0-9]+$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "agent",
+    "artifacts",
+    "contract_version",
+    "errors",
+    "metrics",
+    "outputs",
+    "run_id",
+    "status",
+    "task_id"
+  ],
+  "title": "planner result envelope (contract 0.1)",
+  "type": "object"
+}

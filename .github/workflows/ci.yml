@@ -1,0 +1,62 @@
+# Runs on every push and pull request. Uses only the standard library plus git, like the project itself.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests and contract check (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Give git an identity (the sandbox makes commits)
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+      - name: Unit and contract tests
+        run: python -m unittest discover -s tests -t .
+      - name: Schema files match contract.py
+        run: python export_schemas.py --check
+
+  smoke:
+    name: End-to-end smoke run on a small stand-in repo
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Give git an identity
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+      - name: Build the small repo
+        run: echo "TINY_REPO=$(python -c 'from tests.test_agents import make_tiny_repo; print(make_tiny_repo())')" >> "$GITHUB_ENV"
+      - name: Demo (all tickets must behave as expected)
+        run: python run_demo.py "$TINY_REPO"
+      - name: Evaluation report
+        run: python evaluate.py "$TINY_REPO" --label "CI smoke" --no-history
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-report
+          path: |
+            evaluation_report.md
+            evaluation_results.json
+            audit_log.jsonl
+            evaluation_audit_log.jsonl
+          if-no-files-found: ignore

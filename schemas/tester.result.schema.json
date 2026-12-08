@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What the tester returns to the orchestrator. Generated from contract.py by export_schemas.py; do not edit by hand.",
+  "properties": {
+    "agent": {
+      "const": "tester",
+      "type": "string"
+    },
+    "artifacts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "enum": [
+              "coverage_report",
+              "defect_list",
+              "generated_tests",
+              "mutation_report",
+              "secret_scan",
+              "static_analysis",
+              "summary",
+              "test_report"
+            ],
+            "type": "string"
+          },
+          "uri": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "uri"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "contract_version": {
+      "const": "0.1",
+      "type": "string"
+    },
+    "errors": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "message": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "iterations": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seconds": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "tokens": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iterations",
+        "seconds",
+        "tokens"
+      ],
+      "type": "object"
+    },
+    "outputs": {
+      "additionalProperties": false,
+      "properties": {
+        "defects": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "line": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "severity": {
+                "enum": [
+                  "critical",
+                  "high",
+                  "low",
+                  "medium"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "description",
+              "id",
+              "severity"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "tests_run": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "defects",
+        "summary",
+        "tests_run"
+      ],
+      "type": "object"
+    },
+    "run_id": {
+      "pattern": "^run-[0-9]+$",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "blocked_by_guardrail",
+        "failed",
+        "needs_clarification",
+        "succeeded"
+      ],
+      "type": "string"
+    },
+    "task_id": {
+      "pattern": "^t-[0-9]+$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "agent",
+    "artifacts",
+    "contract_version",
+    "errors",
+    "metrics",
+    "outputs",
+    "run_id",
+    "status",
+    "task_id"
+  ],
+  "title": "tester result envelope (contract 0.1)",
+  "type": "object"
+}

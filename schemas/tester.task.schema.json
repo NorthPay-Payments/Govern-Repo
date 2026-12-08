@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What the orchestrator sends to the tester. Generated from contract.py by export_schemas.py; do not edit by hand.",
+  "properties": {
+    "agent": {
+      "const": "tester",
+      "type": "string"
+    },
+    "budget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_seconds": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "max_tokens": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_seconds",
+        "max_tokens"
+      ],
+      "type": "object"
+    },
+    "constraints": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_paths": {
+          "items": {
+            "minLength": 1,
+            "pattern": "^(?![/\\\\])(?![A-Za-z]:)(?!(.*[/\\\\])?\\.\\.([/\\\\]|$))[^\\u0000]+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "max_iterations": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "no_new_dependencies": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "allowed_paths",
+        "max_iterations",
+        "no_new_dependencies"
+      ],
+      "type": "object"
+    },
+    "contract_version": {
+      "const": "0.1",
+      "type": "string"
+    },
+    "inputs": {
+      "additionalProperties": false,
+      "properties": {
+        "repo_ref": {
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "branch": {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "base",
+            "branch"
+          ],
+          "type": "object"
+        },
+        "task_spec": {
+          "additionalProperties": false,
+          "properties": {
+            "acceptance": {
+              "items": {
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "id": {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "title": {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "acceptance",
+            "id",
+            "title"
+          ],
+          "type": "object"
+        },
+        "ticket_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repo_ref",
+        "task_spec",
+        "ticket_id"
+      ],
+      "type": "object"
+    },
+    "run_id": {
+      "pattern": "^run-[0-9]+$",
+      "type": "string"
+    },
+    "task_id": {
+      "pattern": "^t-[0-9]+$",
+      "type": "string"
+    },
+    "type": {
+      "const": "verify_change",
+      "type": "string"
+    }
+  },
+  "required": [
+    "agent",
+    "budget",
+    "constraints",
+    "contract_version",
+    "inputs",
+    "run_id",
+    "task_id",
+    "type"
+  ],
+  "title": "tester task envelope (contract 0.1)",
+  "type": "object"
+}
