@@ -88,6 +88,13 @@ def check_scope(changed_files, constraints):
     return problems
 
 
+def check_patch_readable(patch_text, paths):
+    """Fail closed: a patch with content but no file names we could read would skip the scope check."""
+    if patch_text.strip() and not paths:
+        return ["the patch has content but no readable file names, so its scope cannot be checked"]
+    return []
+
+
 # --- 3. Output guardrail: secret scan of the lines a patch ADDS ------------
 SECRET_PATTERNS = {
     "card number": re.compile(r"\b\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}\b"),

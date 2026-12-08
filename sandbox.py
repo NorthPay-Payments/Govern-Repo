@@ -1,6 +1,8 @@
 """
 TOOL GATEWAY (manager side): the only code that touches the NorthPay repo.
 
+
+
 The repo you give us is never modified: we copy it first.
 """
 import os
@@ -97,7 +99,7 @@ def read_artifact(artifacts_dir, uri):
 
 def patch_paths(patch_text):
     """Which files does this patch touch?"""
-    return sorted(set(re.findall(r"^diff --git a/\S+ b/(\S+)$", patch_text, re.MULTILINE)))
+    return sorted(set(re.findall(r"^diff --git a/\S+ b/(\S+?)\r?$", patch_text, re.MULTILINE)))
 
 
 def apply_patch(workspace, patch_text):

@@ -11,7 +11,6 @@ Flow for one ticket:
         -> commit the Builder's diff, then the Tester's generated tests
   -> HUMAN GATE 2 (merge) once, with every task's commit listed
 
-
 """
 import itertools
 import os
@@ -29,8 +28,8 @@ from audit import log
 from contract import (ARTIFACT_CHECK_REPORT, ARTIFACT_DIFF, ARTIFACT_GENERATED_TESTS,
                       ContractError, find_artifact, make_error, make_result, make_task,
                       validate_result)
-from guardrails import (APPROVED_PACKAGES, check_branch, check_report_problems,
-                        check_scope, check_ticket, secret_scan_patch)
+from guardrails import (APPROVED_PACKAGES, check_branch, check_patch_readable,
+                        check_report_problems, check_scope, check_ticket, secret_scan_patch)
 from human_gate import human_gate
 from agents import planner as fake_planner, builder, tester
 
@@ -307,7 +306,7 @@ class _Run:
             paths = sandbox.patch_paths(patch)
             log(run_id, "FILES_CHANGED", ", ".join(paths) or "none")
             problems = (check_branch(work_branch) + check_scope(paths, CONSTRAINTS)
-                        + secret_scan_patch(patch))
+                        + check_patch_readable(patch, paths) + secret_scan_patch(patch))
             if problems:
                 log(run_id, "BLOCKED_BY_GUARDRAIL", "; ".join(problems))
                 return "blocked_by_guardrail"
@@ -354,7 +353,8 @@ class _Run:
             if tests_uri:
                 tests_patch = sandbox.read_artifact(self.reports, tests_uri)
                 tests_added = sandbox.patch_paths(tests_patch)
-                problems = (check_scope(tests_added, CONSTRAINTS) + secret_scan_patch(tests_patch)
+                problems = (check_scope(tests_added, CONSTRAINTS) + check_patch_readable(tests_patch, tests_added)
+                            + secret_scan_patch(tests_patch)
                             + [f"{p}: the Tester may only add files under tests/"
                                for p in tests_added if not p.startswith("tests/")])
                 if problems:
