@@ -10,6 +10,7 @@ Flow for one ticket:
          -> Tester on a clean clone with the diff applied -> route on its result) x up to 3
         -> commit the Builder's diff, then the Tester's generated tests
   -> HUMAN GATE 2 (merge) once, with every task's commit listed
+
 """
 import itertools
 import os
@@ -18,7 +19,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from functools import partial
 
+import audit
 import memory
+import pull_request
 import sandbox
 from adapters.planner import PlannerAdapter, cli_transport
 from audit import log
@@ -363,7 +366,8 @@ class _Run:
             return "failed"
         log(run_id, "COMMITTED", f"task {spec['id']} @ {commit[:7]}; files {paths}; tests {tests_added}")
         return {"id": spec["id"], "title": spec["title"], "commit": commit, "files": paths,
-                "tests_added": tests_added, "tester": test["outputs"]["summary"]}
+                "tests_added": tests_added, "tester": test["outputs"]["summary"],
+                "assumptions": list(build["outputs"].get("assumptions", []))}
 
 
 def _run(run_id, ticket, repo_src, misbehave, stats, clarifications=None):
@@ -438,8 +442,18 @@ def _run(run_id, ticket, repo_src, misbehave, stats, clarifications=None):
         per_task = "; ".join(f"{t['id']} @ {t['commit'][:7]} ({t['tester']})" for t in finished)
         summary = (f"Branch {integration} @ {commit[:7]}, {len(finished)} task(s): {per_task}. "
                    f"Files {files}. Full diff: {final_uri}")
-        if not human_gate(run_id, "MERGE_APPROVAL", summary, ticket_id=ticket_id)["approved"]:
+        merge = human_gate(run_id, "MERGE_APPROVAL", summary, ticket_id=ticket_id)
+        if not merge["approved"]:
             return "rejected_at_merge"
+
+        try:  # the reviewer-ready text for the pull request; a problem writing it must not undo an approved run
+            body = pull_request.render(run_id, ticket, integration, commit, finished, files,
+                                       plan["outputs"]["open_questions"], approval, merge, final_uri,
+                                       tokens=stats["tokens"], audit_file=audit.AUDIT_FILE)
+            uri = sandbox.write_artifact(reports, run_id, "final", "pull_request.md", body)
+            log(run_id, "PR_DESCRIPTION_WRITTEN", uri)
+        except (OSError, KeyError, TypeError) as e:
+            log(run_id, "PR_DESCRIPTION_FAILED", str(e))
 
         log(run_id, "STATE", "DONE")
         return "done"

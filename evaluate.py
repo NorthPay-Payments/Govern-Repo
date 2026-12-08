@@ -32,6 +32,7 @@ import tempfile
 from datetime import datetime, timezone
 
 import audit
+import pull_request
 
 EVAL_AUDIT = "evaluation_audit_log.jsonl"
 REPORT = "evaluation_report.md"
@@ -121,10 +122,7 @@ def analyse(events):
 
 # ---------------------------------------------------------------- running
 def agent_mode():
-    def pick(name, real_value="real"):
-        return "real" if os.environ.get(name, "fake").strip().lower() == real_value else "stand-in"
-    planner = "real" if os.environ.get("NORTHPAY_PLANNER_COMMAND") else "stand-in"
-    return {"planner": planner, "builder": pick("NORTHPAY_BUILDER"), "tester": pick("NORTHPAY_TESTER")}
+    return pull_request.agent_mode()
 
 
 def run_set(repo, tickets=None):
