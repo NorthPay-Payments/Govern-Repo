@@ -34,13 +34,13 @@ or Tester see the sections below. Continuous integration (`.github/workflows/ci.
 
 | Item | Where |
 |---|---|
-| Orchestration decision, memory, contract, guardrails | `docs/adr/` (0001 to 0005), `docs/memory-design.md` |
+| Orchestration decision, memory, contract, guardrails | `docs/adr/` (0001 to 0006), `docs/memory-design.md` |
 | DFD level 0 and 1, capability and technology, sequence, state machine | `docs/diagrams/` (Mermaid source and PNG) |
 | Contract schemas and tests | `schemas/`, `tests/test_schemas.py`, `tests/test_contract.py` |
 | Evaluation harness and report | `evaluate.py`, `evaluation_report.md` |
 | Audit trail | `audit_log.jsonl` (written by every run) |
 
-## How the Tester's result is routed 
+## How the Tester's result is routed (TESTER_CONTRACT.md, section 5)
 
 | Tester result | Manager does |
 |---|---|
@@ -75,6 +75,7 @@ Each run also leaves `run_artifacts/<run_id>/final/final.diff` for the human rev
 ## The Planner: adapter, plan checks, and the task loop
 
 
+
 - we send the full ticket (the text stays data), the repo as a read-only path, and `max_iterations`
   squeezed into their 1-5 range; we never send fields their schema forbids (tested against THEIR schema file)
 - their error codes become lowercase; a question or a guardrail block with no error text gets one written
@@ -97,7 +98,7 @@ Trusted config (`orchestrator.make_config`) carries what the envelope may not:
 the recorded approval, the check commands, the approved dependencies, and the base commit.
 Agents are `run(task, repo_path, config)`.
 
-## Contract rules we enforce 
+## Contract rules we enforce
 
 - errors are `{code, message}` objects; a succeeded result has none, any other Builder result needs one
 - a succeeded Builder result needs a branch, a full 40-character commit, a `diff` and a `check_report`
@@ -122,7 +123,6 @@ both sides. What is frozen, what is not, and the freeze-day checklist are in `do
 - `tests/frozen/tester_contract.json` is the lock. `python -m tests.update_frozen_snapshot` regenerates it,
   and should be run only for the freeze itself or an approved RFC and ADR.
 - Team 3's sample messages (`tests/fixtures/tester/`) are checked against our validators and `route_tester`.
-
 
 
 ## Files (this is the structure the code needs: run every command from the repo root)
