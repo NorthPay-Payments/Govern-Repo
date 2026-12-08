@@ -74,10 +74,7 @@ Each approved run also leaves `run_artifacts/<run_id>/final/final.diff` and `pul
 
 ## The Planner: adapter, plan checks, and the task loop
 
-Team 1 built the Planner to its own contract (a full `ticket`, type `plan_ticket`, `read_paths`,
-errors that may be strings, extra metrics). The manager does NOT ask Team 1 to change anything.
-`adapters/planner.py` translates our standard envelope into Team 1's native v0.1 envelope, and what they
-send back into our standard result:
+
 
 - we send the full ticket (the text stays data), the repo as a read-only path, and `max_iterations`
   squeezed into their 1-5 range; we never send fields their schema forbids (tested against THEIR schema file)
@@ -101,7 +98,7 @@ Trusted config (`orchestrator.make_config`) carries what the envelope may not:
 the recorded approval, the check commands, the approved dependencies, and the base commit.
 Agents are `run(task, repo_path, config)`.
 
-## Contract rules we enforce (from Team 2's BUILDER_CONTRACT.md)
+## Contract rules we enforce 
 
 - errors are `{code, message}` objects; a succeeded result has none, any other Builder result needs one
 - a succeeded Builder result needs a branch, a full 40-character commit, a `diff` and a `check_report`
@@ -127,28 +124,6 @@ both sides. What is frozen, what is not, and the freeze-day checklist are in `do
   and should be run only for the freeze itself or an approved RFC and ADR.
 - Team 3's sample messages (`tests/fixtures/tester/`) are checked against our validators and `route_tester`.
 
-## Open questions for Team 1 (Planner)
-
-1. Your "manager format" (`contract_version: "1.0"`, `attempt`, string errors) is an older copy of our
-   contract.py. We talk to you in your native v0.1 instead, so you can drop or keep it; nothing depends on it.
-2. Your recorded plans list `paths` like `app/main.py` (the stand-in layout). The real repo is a single `app.py`,
-   so we ignore `paths` for policy and only log them. Does a live run with the real repo path plan against `app.py`?
-3. Your error codes are uppercase; we lowercase them. Please confirm that is fine.
-4. Is `python -m planner.cli` the right command to run you as a separate program?
-
-## Open questions for Team 3 (Tester)
-
-1. Artifact uris: your sample shows `artifacts/run-0007/t-004/...` but section 4 says uris are relative to
-   `artifacts_dir`. We follow section 4 and tolerate the `artifacts/` prefix when reading. Please confirm.
-   (The full list of conditions before the freeze is in docs/adr/0001-freeze-tester-contract.md.)
-2. The final branch lives only in the manager's temporary repo; the reviewer gets `final.diff`.
-
-## Open questions for Team 2
-
-1. Add `repair_context` (optional) to BUILDER_CONTRACT.md? Our retry loop needs it.
-2. Are errors objects (the doc) or strings (their schema file)? We follow the doc.
-3. Does the branch stay in the repo we hand over, or only the diff comes back? We assume the diff.
-4. `max_iterations` is repairs INSIDE the Builder; our manager's outer attempts are separate.
 
 ## Files (this is the structure the code needs: run every command from the repo root)
 
