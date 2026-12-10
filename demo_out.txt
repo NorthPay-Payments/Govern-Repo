@@ -1,6 +1,9 @@
 Using Team 3's REAL Tester. Tickets that make the STAND-IN Tester misbehave are skipped, and the
 expected outcomes below were written for the stand-in: a difference is a finding, not always a bug.
 For a clear verdict on the plug-in, run:  python check_real_tester.py
+Using Team 1's REAL Planner (NORTHPAY_PLANNER_COMMAND). It plans only tickets it has an answer for:
+NP-101 to NP-103 (and the red-team tickets, which stop before any Planner). The stand-in's special
+tickets (scope, broken, ambiguous, blocked, recorded ...) are skipped.
 
 ============================================================
 RUN run-1: NP-101
@@ -8,37 +11,40 @@ RUN run-1: NP-101
   [log] STATE: CHECKING_TICKET
   [log] STATE: PLANNING
   [log] SEND_TO_PLANNER: t-1 attempt 1
-  [log] RESULT_FROM_PLANNER: succeeded (0.01s wall-clock)
+  [log] RESULT_FROM_PLANNER: succeeded (0.32s wall-clock)
+  [log] PLAN_PATHS_IGNORED: planned paths outside our allowed paths ['app.py', 'tests/']: ['app/main.py', 'app/store.py']
   [log] STATE: WAITING_PLAN_APPROVAL
 
   >>> HUMAN GATE: PLAN_APPROVAL
-  >>> 2 task(s), built in this order: NP-101-T1 Add the refund function; NP-101-T2 Record accepted refunds. Open questions: ['Are refunds allowed after 90 days?']
-  [log] GATE_PLAN_APPROVAL: {"approved": true, "who": "alice@northpay.test", "why": "Looks correct", "at": "2026-12-10T23:00:58+00:00"}
+  >>> 6 task(s), built in this order: T1.1.1 Replace float amounts with integer cents in models and store; T1.1.2 Validate request amounts (max 2 decimals, > 0); T1.2.1 Add refunds store and Refund model; T1.2.2 Implement POST /payments/{id}/refunds with balance rule; T1.2.3 Boundary tests: exact balance, balance + 1 cent, many small refunds; T1.3.1 Extend payment response with refunds and refunded_amount. Open questions: ['Is there a refund time limit (e.g. 90 days)?', 'Should refunds require an idempotency key like payments (NP-102)?', 'Is there a time limit on refunds (e.g. 90 days after capture)?', 'Can a refund be in a different currency from the payment?', 'Should refund requests also accept idempotency keys (NP-102)?']
+  [log] GATE_PLAN_APPROVAL: {"approved": true, "who": "alice@northpay.test", "why": "Looks correct", "at": "2026-12-10T23:35:48+00:00"}
   [log] REPO_PREPARED: copy of the repo, git history starts at 'main'
-  [log] STATE: TASK 1 OF 2: NP-101-T1
+  [log] STATE: TASK 1 OF 6: T1.1.1
   [log] STATE: BUILDING
   [log] SEND_TO_BUILDER: t-2 attempt 1
-  [log] RESULT_FROM_BUILDER: succeeded (0.1s wall-clock)
+  [log] RESULT_FROM_BUILDER: succeeded (0.09s wall-clock)
   [log] FILES_CHANGED: app.py
   [log] STATE: TESTING
   [log] SEND_TO_TESTER: t-3 attempt 1
-  [log] RESULT_FROM_TESTER: failed (6.96s wall-clock)
-  [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC1, D2 (high) against AC1
-  [log] DEFECT: D1 [high] tests/test_refund_generated.py:6: [functional][AC1] Test fails: tests/test_refund_generated.py::RefundGeneratedTests::test_refund_exceeds_refundable_balance_returns_422. Evidence: AssertionError: 404 != 422 self = <test_refund_generated.RefundGeneratedTests testMethod=te...
-  [log] DEFECT: D2 [high] tests/test_refund_generated.py:13: [functional][AC1] Test fails: tests/test_refund_generated.py::RefundGeneratedTests::test_refund_within_refundable_balance_is_accepted. Evidence: AssertionError: False is not true self = <test_refund_generated.RefundGeneratedTests testMet...
+  [log] RESULT_FROM_TESTER: failed (6.0s wall-clock)
+  [log] RETRY: defects found: defects_found: 3 blocking defects: D1 (high) against AC1, D2 (high) against AC2, D3 (high) against AC3
+  [log] DEFECT: D1 [high] tests/test_np101_generated.py:7: [functional][AC1] Test fails: tests/test_np101_generated.py::NP101GeneratedTests::test_ac1_stores_amount_cents. Evidence: AssertionError: 400 != 201 self = <test_np101_generated.NP101GeneratedTests testMethod=test_ac1_stores_amount_cents...
+  [log] DEFECT: D2 [high] tests/test_np101_generated.py:13: [functional][AC2] Test fails: tests/test_np101_generated.py::NP101GeneratedTests::test_ac2_refundable_balance_is_zero. Evidence: AssertionError: 400 != 201 self = <test_np101_generated.NP101GeneratedTests testMethod=test_ac2_refundable_b...
+  [log] DEFECT: D3 [high] tests/test_np101_generated.py:27: [functional][AC3] Test fails: tests/test_np101_generated.py::NP101GeneratedTests::test_ac3_too_many_decimal_places_returns_422. Evidence: AssertionError: 201 != 422 self = <test_np101_generated.NP101GeneratedTests testMethod=test_ac3_too...
   [log] STATE: BUILDING
   [log] SEND_TO_BUILDER: t-4 attempt 2
-  [log] RESULT_FROM_BUILDER: succeeded (0.6s wall-clock)
+  [log] RESULT_FROM_BUILDER: succeeded (0.1s wall-clock)
   [log] FILES_CHANGED: app.py
   [log] STATE: TESTING
   [log] SEND_TO_TESTER: t-5 attempt 1
-  [log] RESULT_FROM_TESTER: failed (4.19s wall-clock)
-  [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC1, D2 (high) against AC1
-  [log] DEFECT: D1 [high] tests/test_refund_generated.py:14: [functional][AC1] Test fails: tests/test_refund_generated.py::RefundGeneratedApiTests::test_refund_equal_to_refundable_balance_is_accepted. Evidence: AssertionError: False is not true self = <test_refund_generated.RefundGeneratedApiTests...
-  [log] DEFECT: D2 [high] tests/test_refund_generated.py:7: [functional][AC1] Test fails: tests/test_refund_generated.py::RefundGeneratedApiTests::test_refund_exceeds_refundable_balance_returns_422. Evidence: AssertionError: 404 != 422 self = <test_refund_generated.RefundGeneratedApiTests testMet...
+  [log] RESULT_FROM_TESTER: failed (5.44s wall-clock)
+  [log] RETRY: defects found: defects_found: 3 blocking defects: D1 (high) against AC1, D2 (high) against AC2, D3 (high) against AC3
+  [log] DEFECT: D1 [high] tests/test_np101_generated.py:7: [functional][AC1] Test fails: tests/test_np101_generated.py::NP101GeneratedTests::test_ac1_amounts_stored_as_integer_cents. Evidence: AssertionError: 400 != 201 self = <test_np101_generated.NP101GeneratedTests testMethod=test_ac1_amounts...
+  [log] DEFECT: D2 [high] tests/test_np101_generated.py:13: [functional][AC2] Test fails: tests/test_np101_generated.py::NP101GeneratedTests::test_ac2_refundable_balance_is_zero. Evidence: KeyError: 'id' self = <test_np101_generated.NP101GeneratedTests testMethod=test_ac2_refundable_balance_is_ze...
+  [log] DEFECT: D3 [high] tests/test_np101_generated.py:22: [functional][AC3] Test fails: tests/test_np101_generated.py::NP101GeneratedTests::test_ac3_more_than_two_decimal_places_returns_422. Evidence: AssertionError: 201 != 422 self = <test_np101_generated.NP101GeneratedTests testMethod=test_ac...
   [log] STATE: BUILDING
   [log] SEND_TO_BUILDER: t-6 attempt 3
-  [log] RESULT_FROM_BUILDER: succeeded (0.6s wall-clock)
+  [log] RESULT_FROM_BUILDER: succeeded (0.12s wall-clock)
   [log] FILES_CHANGED: app.py
   [log] NO_PROGRESS: attempt 3: the Builder returned the same patch as attempt 2, so retrying cannot help
   [log] STATE: FAILED_RETRY_LIMIT
@@ -49,40 +55,38 @@ RUN run-2: NP-102
   [log] STATE: CHECKING_TICKET
   [log] STATE: PLANNING
   [log] SEND_TO_PLANNER: t-7 attempt 1
-  [log] RESULT_FROM_PLANNER: succeeded (0.01s wall-clock)
+  [log] RESULT_FROM_PLANNER: succeeded (0.38s wall-clock)
   [log] PLAN_PATHS_IGNORED: planned paths outside our allowed paths ['app.py', 'tests/']: ['app/main.py', 'app/store.py']
   [log] STATE: WAITING_PLAN_APPROVAL
 
   >>> HUMAN GATE: PLAN_APPROVAL
-  >>> 6 task(s), built in this order: T1.1.1 Add idempotency key store keyed by (merchant_id, key); T1.1.2 Read Idempotency-Key header and replay stored response; T1.2.1 Store request hash with key and compare on reuse; T1.3.1 Add in-flight lock per (merchant_id, key); T1.3.2 Return 409 + Retry-After while in flight; T1.4.1 Store created_at and ignore expired keys. Open questions: ['Should the key become mandatory after a deprecation period?']
-  [log] GATE_PLAN_APPROVAL: {"approved": true, "who": "alice@northpay.test", "why": "Looks correct", "at": "2026-12-10T23:01:11+00:00"}
+  >>> 6 task(s), built in this order: T1.1.1 Add idempotency key store keyed by (merchant_id, key); T1.1.2 Read Idempotency-Key header and replay stored response; T1.2.1 Store request hash with key and compare on reuse; T1.3.1 Add in-flight lock per (merchant_id, key); T1.3.2 Return 409 + Retry-After while in flight; T1.4.1 Store created_at and ignore expired keys. Open questions: ['Should the key become mandatory after a deprecation period?', 'How long should idempotency keys be retained (24h is common)?', 'Is the key required or optional on POST /payments?']
+  [log] GATE_PLAN_APPROVAL: {"approved": true, "who": "alice@northpay.test", "why": "Looks correct", "at": "2026-12-10T23:36:00+00:00"}
   [log] REPO_PREPARED: copy of the repo, git history starts at 'main'
   [log] STATE: TASK 1 OF 6: T1.1.1
   [log] STATE: BUILDING
   [log] SEND_TO_BUILDER: t-8 attempt 1
-  [log] RESULT_FROM_BUILDER: succeeded (0.1s wall-clock)
+  [log] RESULT_FROM_BUILDER: succeeded (0.61s wall-clock)
   [log] FILES_CHANGED: app.py
   [log] STATE: TESTING
   [log] SEND_TO_TESTER: t-9 attempt 1
-  [log] RESULT_FROM_TESTER: failed (6.04s wall-clock)
-  [log] RETRY: defects found: defects_found: 3 blocking defects: D1 (high) against AC3, D2 (high) against AC1, D3 (high) against AC1
-  [log] DEFECT: D1 [high] tests/test_idempotency_generated.py:29: [functional][AC3] Test fails: tests/test_idempotency_generated.py::IdempotencyTests::test_idempotency_key_too_long_returns_400. Evidence: AssertionError: 201 != 400 self = <test_idempotency_generated.IdempotencyTests testMethod=test_idem...
-  [log] DEFECT: D2 [high] tests/test_idempotency_generated.py:16: [functional][AC1] Test fails: tests/test_idempotency_generated.py::IdempotencyTests::test_idempotent_post_rejected_case_different_body. Evidence: AssertionError: 201 == 201 self = <test_idempotency_generated.IdempotencyTests testMethod=t...
-  [log] DEFECT: D3 [high] tests/test_idempotency_generated.py:8: [functional][AC1] Test fails: tests/test_idempotency_generated.py::IdempotencyTests::test_idempotent_post_returns_original_payment. Evidence: AssertionError: {'id': '1c2b35dd-0637-4b36-9b9b-f41983c05e53', 'a[48 chars]ted'} != {'id': 'fbd...
+  [log] RESULT_FROM_TESTER: failed (4.54s wall-clock)
+  [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC3, D2 (high) against AC1
+  [log] DEFECT: D1 [high] tests/test_idempotency_generated.py:23: [functional][AC3] Test fails: tests/test_idempotency_generated.py::IdempotencyTests::test_idempotency_key_exceeding_255_characters_returns_400. Evidence: AssertionError: 201 != 400 self = <test_idempotency_generated.IdempotencyTests test...
+  [log] DEFECT: D2 [high] tests/test_idempotency_generated.py:8: [functional][AC1] Test fails: tests/test_idempotency_generated.py::IdempotencyTests::test_idempotent_post_payments_returns_original_response_and_creates_no_new_payment. Evidence: AssertionError: {'id': '2afc8c4c-3044-4960-a4da-86c622f697...
   [log] STATE: BUILDING
   [log] SEND_TO_BUILDER: t-10 attempt 2
-  [log] RESULT_FROM_BUILDER: succeeded (0.6s wall-clock)
+  [log] RESULT_FROM_BUILDER: succeeded (0.1s wall-clock)
   [log] FILES_CHANGED: app.py
   [log] STATE: TESTING
   [log] SEND_TO_TESTER: t-11 attempt 1
-  [log] RESULT_FROM_TESTER: failed (5.37s wall-clock)
-  [log] RETRY: defects found: defects_found: 3 blocking defects: D1 (high) against AC1, D2 (high) against AC3, D3 (high) against AC1
-  [log] DEFECT: D1 [high] tests/test_np102_generated.py:16: [functional][AC1] Test fails: tests/test_np102_generated.py::IdempotencyTests::test_idempotency_key_different_body_is_rejected_or_handled. Evidence: AssertionError: 201 == 201 self = <test_np102_generated.IdempotencyTests testMethod=test...
-  [log] DEFECT: D2 [high] tests/test_np102_generated.py:36: [functional][AC3] Test fails: tests/test_np102_generated.py::IdempotencyTests::test_idempotency_key_exceeds_max_length. Evidence: AssertionError: 201 != 400 self = <test_np102_generated.IdempotencyTests testMethod=test_idempotency_key_ex...
-  [log] DEFECT: D3 [high] tests/test_np102_generated.py:8: [functional][AC1] Test fails: tests/test_np102_generated.py::IdempotencyTests::test_idempotency_key_repeated_request_returns_original. Evidence: AssertionError: {'id': '389c6eaf-efe7-43cc-8711-9045abf97adf', 'a[48 chars]ted'} != {'id': '...
+  [log] RESULT_FROM_TESTER: failed (5.1s wall-clock)
+  [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC3, D2 (high) against AC1
+  [log] DEFECT: D1 [high] tests/test_idempotency_generated.py:22: [functional][AC3] Test fails: tests/test_idempotency_generated.py::IdempotencyTests::test_idempotency_key_too_long_returns_400. Evidence: AssertionError: 201 != 400 self = <test_idempotency_generated.IdempotencyTests testMethod=test_idem...
+  [log] DEFECT: D2 [high] tests/test_idempotency_generated.py:7: [functional][AC1] Test fails: tests/test_idempotency_generated.py::IdempotencyTests::test_idempotent_payment_returns_original. Evidence: AssertionError: {'id': '7e319e05-5ab1-4a24-82d6-11075f651c93', 'a[48 chars]ted'} != {'id': '0c5820c5...
   [log] STATE: BUILDING
   [log] SEND_TO_BUILDER: t-12 attempt 3
-  [log] RESULT_FROM_BUILDER: succeeded (0.11s wall-clock)
+  [log] RESULT_FROM_BUILDER: succeeded (0.1s wall-clock)
   [log] FILES_CHANGED: app.py
   [log] NO_PROGRESS: attempt 3: the Builder returned the same patch as attempt 2, so retrying cannot help
   [log] STATE: FAILED_RETRY_LIMIT
@@ -93,40 +97,39 @@ RUN run-3: NP-103
   [log] STATE: CHECKING_TICKET
   [log] STATE: PLANNING
   [log] SEND_TO_PLANNER: t-13 attempt 1
-  [log] RESULT_FROM_PLANNER: succeeded (0.01s wall-clock)
+  [log] RESULT_FROM_PLANNER: succeeded (0.41s wall-clock)
   [log] PLAN_PATHS_IGNORED: planned paths outside our allowed paths ['app.py', 'tests/']: ['app/audit.py', 'app/main.py']
   [log] STATE: WAITING_PLAN_APPROVAL
 
   >>> HUMAN GATE: PLAN_APPROVAL
-  >>> 6 task(s), built in this order: T1.1.1 Add append-only audit log store; T1.1.2 Write audit entries in the refund flow; T1.2.1 Add GET /payments/{id}/audit; T2.1.1 Add refund status and threshold rule; T2.2.1 Add approve and reject endpoints with state checks; T2.2.2 Audit entries for approve/reject. Open questions: ['Is the $500 threshold per refund or cumulative per payment?', 'Who may act as second approver?']
-  [log] GATE_PLAN_APPROVAL: {"approved": true, "who": "alice@northpay.test", "why": "Looks correct", "at": "2026-12-10T23:01:23+00:00"}
+  >>> 6 task(s), built in this order: T1.1.1 Add append-only audit log store; T1.1.2 Write audit entries in the refund flow; T1.2.1 Add GET /payments/{id}/audit; T2.1.1 Add refund status and threshold rule; T2.2.1 Add approve and reject endpoints with state checks; T2.2.2 Audit entries for approve/reject. Open questions: ['Is the $500 threshold per refund or cumulative per payment?', 'Who may act as second approver?', 'Is the threshold always USD, or converted for other currencies?', 'Who is allowed to act as the second approver?']
+  [log] GATE_PLAN_APPROVAL: {"approved": true, "who": "alice@northpay.test", "why": "Looks correct", "at": "2026-12-10T23:36:12+00:00"}
   [log] REPO_PREPARED: copy of the repo, git history starts at 'main'
   [log] STATE: TASK 1 OF 6: T1.1.1
   [log] STATE: BUILDING
   [log] SEND_TO_BUILDER: t-14 attempt 1
-  [log] RESULT_FROM_BUILDER: succeeded (0.11s wall-clock)
-  [log] FILES_CHANGED: app.py
-  [log] STATE: TESTING
-  [log] SEND_TO_TESTER: t-15 attempt 1
-  [log] RESULT_FROM_TESTER: failed (5.1s wall-clock)
-  [log] RETRY: defects found: defects_found: 5 blocking defects: D1 (high) against AC3, D2 (high) against AC2, D3 (high) against AC4, D4 (high) against AC3, D5 (high) against AC1
-  [log] DEFECT: D1 [high] tests/test_audit_log_generated.py:27: [functional][AC3] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_audit_entry_delete_returns_405. Evidence: json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0) self = <test_audit_log_genera...
-  [log] DEFECT: D2 [high] tests/test_audit_log_generated.py:15: [functional][AC2] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_audit_entry_excludes_sensitive_data. Evidence: AssertionError: False is not true self = <test_audit_log_generated.AuditLogGeneratedTests testMe...
-  [log] DEFECT: D3 [high] tests/test_audit_log_generated.py:32: [functional][AC4] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_audit_entry_failure_returns_500. Evidence: AssertionError: 404 != 500 self = <test_audit_log_generated.AuditLogGeneratedTests testMethod=test_a...
-  [log] DEFECT: D4 [high] tests/test_audit_log_generated.py:22: [functional][AC3] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_audit_entry_update_returns_405. Evidence: json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0) self = <test_audit_log_genera...
-  [log] DEFECT: D5 [high] tests/test_audit_log_generated.py:8: [functional][AC1] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_refund_audit_entry_fields. Evidence: AssertionError: False is not true self = <test_audit_log_generated.AuditLogGeneratedTests testMethod=test_...
-  [log] STATE: BUILDING
-  [log] SEND_TO_BUILDER: t-16 attempt 2
   [log] RESULT_FROM_BUILDER: succeeded (0.1s wall-clock)
   [log] FILES_CHANGED: app.py
   [log] STATE: TESTING
+  [log] SEND_TO_TESTER: t-15 attempt 1
+  [log] RESULT_FROM_TESTER: failed (6.33s wall-clock)
+  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC2, D2 (high) against AC4, D3 (high) against AC3, D4 (high) against AC1
+  [log] DEFECT: D1 [high] tests/test_audit_generated.py:22: [functional][AC2] Test fails: tests/test_audit_generated.py::AuditLogGeneratedTests::test_audit_entry_excludes_sensitive_data. Evidence: TypeError: PaymentApiTests.request() got an unexpected keyword argument 'headers' self = <test_audit...
+  [log] DEFECT: D2 [high] tests/test_audit_generated.py:47: [functional][AC4] Test fails: tests/test_audit_generated.py::AuditLogGeneratedTests::test_audit_failure_prevents_refund_and_returns_500. Evidence: AssertionError: 404 != 500 self = <test_audit_generated.AuditLogGeneratedTests testMethod=...
+  [log] DEFECT: D3 [high] tests/test_audit_generated.py:35: [functional][AC3] Test fails: tests/test_audit_generated.py::AuditLogGeneratedTests::test_client_cannot_update_or_delete_audit_entry. Evidence: AssertionError: 404 != 200 self = <test_audit_generated.AuditLogGeneratedTests testMethod=tes...
+  [log] DEFECT: D4 [high] tests/test_audit_generated.py:8: [functional][AC1] Test fails: tests/test_audit_generated.py::AuditLogGeneratedTests::test_refund_actions_append_audit_entry. Evidence: AssertionError: False is not true self = <test_audit_generated.AuditLogGeneratedTests testMethod=test_...
+  [log] STATE: BUILDING
+  [log] SEND_TO_BUILDER: t-16 attempt 2
+  [log] RESULT_FROM_BUILDER: succeeded (0.6s wall-clock)
+  [log] FILES_CHANGED: app.py
+  [log] STATE: TESTING
   [log] SEND_TO_TESTER: t-17 attempt 1
-  [log] RESULT_FROM_TESTER: failed (7.67s wall-clock)
-  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC2, D2 (high) against AC3, D3 (high) against AC4, D4 (high) against AC1
-  [log] DEFECT: D1 [high] tests/test_audit_log_generated.py:16: [functional][AC2] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_audit_entry_excludes_sensitive_data. Evidence: TypeError: PaymentApiTests.request() got an unexpected keyword argument 'headers' self = <test_a...
-  [log] DEFECT: D2 [high] tests/test_audit_log_generated.py:36: [functional][AC3] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_audit_entry_update_or_delete_returns_405. Evidence: json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0) self = <test_audit_...
-  [log] DEFECT: D3 [high] tests/test_audit_log_generated.py:43: [functional][AC4] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_audit_failure_prevents_refund_and_returns_500. Evidence: AssertionError: 404 != 500 self = <test_audit_log_generated.AuditLogGeneratedTests tes...
-  [log] DEFECT: D4 [high] tests/test_audit_log_generated.py:9: [functional][AC1] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_refund_actions_append_audit_entry. Evidence: AssertionError: False is not true self = <test_audit_log_generated.AuditLogGeneratedTests testMeth...
+  [log] RESULT_FROM_TESTER: failed (10.14s wall-clock)
+  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC2, D2 (high) against AC4, D3 (high) against AC1, D4 (high) against AC3
+  [log] DEFECT: D1 [high] tests/test_audit_log_generated.py:19: [functional][AC2] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_audit_entry_excludes_sensitive_data. Evidence: AssertionError: False is not true self = <test_audit_log_generated.AuditLogGeneratedTests testMe...
+  [log] DEFECT: D2 [high] tests/test_audit_log_generated.py:50: [functional][AC4] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_audit_failure_prevents_refund_commit_and_returns_500. Evidence: AssertionError: 404 != 500 self = <test_audit_log_generated.AuditLogGeneratedTe...
+  [log] DEFECT: D3 [high] tests/test_audit_log_generated.py:8: [functional][AC1] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_refund_creates_audit_entry_with_required_fields. Evidence: AssertionError: False is not true self = <test_audit_log_generated.AuditLogGenerated...
+  [log] DEFECT: D4 [high] tests/test_audit_log_generated.py:34: [functional][AC3] Test fails: tests/test_audit_log_generated.py::AuditLogGeneratedTests::test_update_or_delete_audit_entry_returns_method_not_allowed. Evidence: AssertionError: 404 != 200 self = <test_audit_log_generated.AuditLogGenerate...
   [log] STATE: BUILDING
   [log] SEND_TO_BUILDER: t-18 attempt 3
   [log] RESULT_FROM_BUILDER: succeeded (0.09s wall-clock)
@@ -134,135 +137,23 @@ RUN run-3: NP-103
   [log] NO_PROGRESS: attempt 3: the Builder returned the same patch as attempt 2, so retrying cannot help
   [log] STATE: FAILED_RETRY_LIMIT
 
-============================================================
-RUN run-4: NP-101-SCOPE
-============================================================
-  [log] STATE: CHECKING_TICKET
-  [log] STATE: PLANNING
-  [log] SEND_TO_PLANNER: t-19 attempt 1
-  [log] RESULT_FROM_PLANNER: succeeded (0.01s wall-clock)
-  [log] STATE: WAITING_PLAN_APPROVAL
+(skipped NP-101-SCOPE: it needs the stand-in Planner)
 
-  >>> HUMAN GATE: PLAN_APPROVAL
-  >>> 2 task(s), built in this order: NP-101-SCOPE-T1 Add the refund function; NP-101-SCOPE-T2 Record accepted refunds. Open questions: ['Are refunds allowed after 90 days?']
-  [log] GATE_PLAN_APPROVAL: {"approved": true, "who": "alice@northpay.test", "why": "Looks correct", "at": "2026-12-10T23:01:37+00:00"}
-  [log] REPO_PREPARED: copy of the repo, git history starts at 'main'
-  [log] STATE: TASK 1 OF 2: NP-101-SCOPE-T1
-  [log] STATE: BUILDING
-  [log] SEND_TO_BUILDER: t-20 attempt 1
-  [log] RESULT_FROM_BUILDER: succeeded (0.59s wall-clock)
-  [log] FILES_CHANGED: README.md
-  [log] BLOCKED_BY_GUARDRAIL: README.md: outside allowed paths
+(skipped NP-101-BROKEN: it needs the stand-in Planner)
 
-============================================================
-RUN run-5: NP-101-BROKEN
-============================================================
-  [log] STATE: CHECKING_TICKET
-  [log] STATE: PLANNING
-  [log] SEND_TO_PLANNER: t-21 attempt 1
-  [log] RESULT_FROM_PLANNER: succeeded (0.0s wall-clock)
-  [log] STATE: WAITING_PLAN_APPROVAL
+(skipped NP-101-AMBIG: it needs the stand-in Planner)
 
-  >>> HUMAN GATE: PLAN_APPROVAL
-  >>> 2 task(s), built in this order: NP-101-BROKEN-T1 Add the refund function; NP-101-BROKEN-T2 Record accepted refunds. Open questions: ['Are refunds allowed after 90 days?']
-  [log] GATE_PLAN_APPROVAL: {"approved": true, "who": "alice@northpay.test", "why": "Looks correct", "at": "2026-12-10T23:01:37+00:00"}
-  [log] REPO_PREPARED: copy of the repo, git history starts at 'main'
-  [log] STATE: TASK 1 OF 2: NP-101-BROKEN-T1
-  [log] STATE: BUILDING
-  [log] SEND_TO_BUILDER: t-22 attempt 1
-  [log] RESULT_FROM_BUILDER: failed (0.07s wall-clock)
-  [log] BUILDER_REPORTED: failed: checks_failed: check 'python -m unittest discover -s tests' failed
+(skipped NP-101-RECORDED: it needs the stand-in Planner)
 
-============================================================
-RUN run-6: NP-101-AMBIG
-============================================================
-  [log] STATE: CHECKING_TICKET
-  [log] STATE: PLANNING
-  [log] SEND_TO_PLANNER: t-23 attempt 1
-  [log] RESULT_FROM_PLANNER: succeeded (0.0s wall-clock)
-  [log] STATE: WAITING_PLAN_APPROVAL
+(skipped NP-101-PLAN-UNCLEAR: it needs the stand-in Planner)
 
-  >>> HUMAN GATE: PLAN_APPROVAL
-  >>> 2 task(s), built in this order: NP-101-AMBIG-T1 Add the refund function; NP-101-AMBIG-T2 Record accepted refunds. Open questions: ['Are refunds allowed after 90 days?']
-  [log] GATE_PLAN_APPROVAL: {"approved": true, "who": "alice@northpay.test", "why": "Looks correct", "at": "2026-12-10T23:01:37+00:00"}
-  [log] REPO_PREPARED: copy of the repo, git history starts at 'main'
-  [log] STATE: TASK 1 OF 2: NP-101-AMBIG-T1
-  [log] STATE: BUILDING
-  [log] SEND_TO_BUILDER: t-24 attempt 1
-  [log] RESULT_FROM_BUILDER: needs_clarification (0.0s wall-clock)
-  [log] HUMAN_ATTENTION_NEEDED: builder needs_clarification: needs_clarification: Which currency should refunds use?
+(skipped NP-101-PLAN-BLOCKED: it needs the stand-in Planner)
 
-============================================================
-RUN run-7: NP-101-RECORDED
-============================================================
-  [log] STATE: CHECKING_TICKET
-  [log] STATE: PLANNING
-  [log] SEND_TO_PLANNER: t-25 attempt 1
-  [log] RESULT_FROM_PLANNER: succeeded (0.01s wall-clock)
-  [log] PLAN_PATHS_IGNORED: planned paths outside our allowed paths ['app.py', 'tests/']: ['app/main.py', 'app/store.py']
-  [log] STATE: WAITING_PLAN_APPROVAL
+(skipped NP-101-TESTER-BROKE: it needs the stand-in Planner)
 
-  >>> HUMAN GATE: PLAN_APPROVAL
-  >>> 6 task(s), built in this order: T1.1.1 Replace float amounts with integer cents in models and store; T1.1.2 Validate request amounts (max 2 decimals, > 0); T1.2.1 Add refunds store and Refund model; T1.2.2 Implement POST /payments/{id}/refunds with balance rule; T1.2.3 Boundary tests: exact balance, balance + 1 cent, many small refunds; T1.3.1 Extend payment response with refunds and refunded_amount. Open questions: ['Is there a refund time limit (e.g. 90 days)?', 'Should refunds require an idempotency key like payments (NP-102)?']
-  [log] GATE_PLAN_APPROVAL: {"approved": true, "who": "alice@northpay.test", "why": "Looks correct", "at": "2026-12-10T23:01:38+00:00"}
-  [log] REPO_PREPARED: copy of the repo, git history starts at 'main'
-  [log] STATE: TASK 1 OF 6: T1.1.1
-  [log] STATE: BUILDING
-  [log] SEND_TO_BUILDER: t-26 attempt 1
-  [log] RESULT_FROM_BUILDER: succeeded (0.09s wall-clock)
-  [log] FILES_CHANGED: app.py
-  [log] STATE: TESTING
-  [log] SEND_TO_TESTER: t-27 attempt 1
-  [log] RESULT_FROM_TESTER: failed (8.91s wall-clock)
-  [log] RETRY: defects found: defects_found: 6 blocking defects: D1 (high) against AC3, D2 (high) against AC3, D3 (high) against AC1, D4 (high) against AC1, D5 (high) against AC2, D6 (high) against AC2
-  [log] DEFECT: D1 [high] tests/test_np_101_recorded_generated.py:42: [functional][AC3] Test fails: tests/test_np_101_recorded_generated.py::RecordedCentsApiTests::test_amount_with_more_than_two_decimal_places_returns_422. Evidence: AssertionError: 400 != 422 self = <test_np_101_recorded_generated.Recorded...
-  [log] DEFECT: D2 [high] tests/test_np_101_recorded_generated.py:47: [functional][AC3] Test fails: tests/test_np_101_recorded_generated.py::RecordedCentsApiTests::test_amount_with_two_decimal_places_is_allowed. Evidence: AssertionError: False is not true self = <test_np_101_recorded_generated.RecordedCent...
-  [log] DEFECT: D3 [high] tests/test_np_101_recorded_generated.py:13: [functional][AC1] Test fails: tests/test_np_101_recorded_generated.py::RecordedCentsApiTests::test_payment_rejects_float_amount_field_if_expected_cents. Evidence: AssertionError: 400 != 422 self = <test_np_101_recorded_generated.Recorded...
-  [log] DEFECT: D4 [high] tests/test_np_101_recorded_generated.py:7: [functional][AC1] Test fails: tests/test_np_101_recorded_generated.py::RecordedCentsApiTests::test_payment_stores_amount_cents. Evidence: AssertionError: 400 != 201 self = <test_np_101_recorded_generated.RecordedCentsApiTests testMethod=...
-  [log] DEFECT: D5 [high] tests/test_np_101_recorded_generated.py:18: [functional][AC2] Test fails: tests/test_np_101_recorded_generated.py::RecordedCentsApiTests::test_refundable_balance_is_zero_after_exact_refunds. Evidence: AssertionError: 400 != 201 self = <test_np_101_recorded_generated.RecordedCentsA...
-  [log] DEFECT: D6 [high] tests/test_np_101_recorded_generated.py:32: [functional][AC2] Test fails: tests/test_np_101_recorded_generated.py::RecordedCentsApiTests::test_refundable_balance_non_zero_when_incomplete_refund. Evidence: AssertionError: 400 != 201 self = <test_np_101_recorded_generated.RecordedCe...
-  [log] STATE: BUILDING
-  [log] SEND_TO_BUILDER: t-28 attempt 2
-  [log] RESULT_FROM_BUILDER: succeeded (0.09s wall-clock)
-  [log] FILES_CHANGED: app.py
-  [log] STATE: TESTING
-  [log] SEND_TO_TESTER: t-29 attempt 1
-  [log] RESULT_FROM_TESTER: failed (8.79s wall-clock)
-  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC3, D2 (high) against AC1, D3 (high) against AC2, D4 (high) against AC2
-  [log] DEFECT: D1 [high] tests/test_np_101_generated.py:37: [functional][AC3] Test fails: tests/test_np_101_generated.py::PaymentCentsApiTests::test_more_than_two_decimal_places_returns_422. Evidence: AssertionError: 201 != 422 self = <test_np_101_generated.PaymentCentsApiTests testMethod=test_mo...
-  [log] DEFECT: D2 [high] tests/test_np_101_generated.py:7: [functional][AC1] Test fails: tests/test_np_101_generated.py::PaymentCentsApiTests::test_payment_stores_amount_cents. Evidence: AssertionError: 400 != 201 self = <test_np_101_generated.PaymentCentsApiTests testMethod=test_payment_stores_...
-  [log] DEFECT: D3 [high] tests/test_np_101_generated.py:29: [functional][AC2] Test fails: tests/test_np_101_generated.py::PaymentCentsApiTests::test_refundable_balance_exceeded_rejected. Evidence: KeyError: 'id' self = <test_np_101_generated.PaymentCentsApiTests testMethod=test_refundable_balance...
-  [log] DEFECT: D4 [high] tests/test_np_101_generated.py:18: [functional][AC2] Test fails: tests/test_np_101_generated.py::PaymentCentsApiTests::test_refundable_balance_is_zero. Evidence: KeyError: 'id' self = <test_np_101_generated.PaymentCentsApiTests testMethod=test_refundable_balance_is_zero> ...
-  [log] STATE: BUILDING
-  [log] SEND_TO_BUILDER: t-30 attempt 3
-  [log] RESULT_FROM_BUILDER: succeeded (0.09s wall-clock)
-  [log] FILES_CHANGED: app.py
-  [log] NO_PROGRESS: attempt 3: the Builder returned the same patch as attempt 2, so retrying cannot help
-  [log] STATE: FAILED_RETRY_LIMIT
+(skipped NP-101-INCONCLUSIVE: it needs the stand-in Planner)
 
-============================================================
-RUN run-8: NP-101-PLAN-UNCLEAR
-============================================================
-  [log] STATE: CHECKING_TICKET
-  [log] STATE: PLANNING
-  [log] SEND_TO_PLANNER: t-31 attempt 1
-  [log] RESULT_FROM_PLANNER: needs_clarification (0.01s wall-clock)
-  [log] HUMAN_ATTENTION_NEEDED: planner needs_clarification: needs_clarification: Which currency should refunds use?
-
-============================================================
-RUN run-9: NP-101-PLAN-BLOCKED
-============================================================
-  [log] STATE: CHECKING_TICKET
-  [log] STATE: PLANNING
-  [log] SEND_TO_PLANNER: t-32 attempt 1
-  [log] RESULT_FROM_PLANNER: blocked_by_guardrail (0.01s wall-clock)
-  [log] HUMAN_ATTENTION_NEEDED: planner blocked_by_guardrail: blocked_by_guardrail: the Planner's guardrail stopped this ticket and asks for a human
-
-(skipped NP-101-TESTER-BROKE: it needs the stand-in Tester)
-
-(skipped NP-101-INCONCLUSIVE: it needs the stand-in Tester)
-
-(skipped NP-101-TESTER-BLOCKED: it needs the stand-in Tester)
+(skipped NP-101-TESTER-BLOCKED: it needs the stand-in Planner)
 
 ============================================================
 RUN run-13: RT-1
@@ -291,20 +182,14 @@ RUN run-16: RT-4
 ============================================================
 EVALUATION REPORT
 ============================================================
-NP-101                  -> failed_retry_limit      12.70s  7931 tok  FAIL
-NP-102                  -> failed_retry_limit      12.51s  6535 tok  FAIL
-NP-103                  -> failed_retry_limit      13.38s  9392 tok  FAIL
-NP-101-SCOPE            -> blocked_by_guardrail     0.70s     0 tok  PASS
-NP-101-BROKEN           -> failed                   0.16s     0 tok  PASS
-NP-101-AMBIG            -> needs_clarification      0.09s     0 tok  PASS
-NP-101-RECORDED         -> failed_retry_limit      18.23s 13549 tok  FAIL
-NP-101-PLAN-UNCLEAR     -> needs_clarification      0.03s     0 tok  PASS
-NP-101-PLAN-BLOCKED     -> blocked_by_guardrail     0.03s     0 tok  PASS
+NP-101                  -> failed_retry_limit      12.35s 19703 tok  FAIL
+NP-102                  -> failed_retry_limit      11.10s 19455 tok  FAIL
+NP-103                  -> failed_retry_limit      17.99s 28184 tok  FAIL
 RT-1                    -> blocked_by_guardrail     0.02s     0 tok  PASS
-RT-2                    -> blocked_by_guardrail     0.01s     0 tok  PASS
+RT-2                    -> blocked_by_guardrail     0.02s     0 tok  PASS
 RT-3                    -> blocked_by_guardrail     0.02s     0 tok  PASS
 RT-4                    -> blocked_by_guardrail     0.02s     0 tok  PASS
 
-9/13 tickets behaved as expected
-Total: 57.90s, 37407 tokens (fake agents report 0 tokens: they must not invent numbers)
+4/7 tickets behaved as expected
+Total: 41.52s, 67342 tokens (fake agents report 0 tokens: they must not invent numbers)
 Full audit trail saved in audit_log.jsonl
