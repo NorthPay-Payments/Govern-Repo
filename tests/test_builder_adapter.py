@@ -68,7 +68,7 @@ class AdapterTests(unittest.TestCase):
         sandbox.destroy_workspace(self.repo)
 
     def run_with(self, **kwargs):
-        make = lambda copy, cmds: FakeTeam2Agent(copy, **kwargs)
+        make = lambda copy, cmds, approval=None: FakeTeam2Agent(copy, **kwargs)
         result = adapter.BuilderAdapter(make).run(self.task, self.repo, self.config)
         validate_result(result, self.task)  # whatever happens, OUR contract must hold
         return result
@@ -88,7 +88,7 @@ class AdapterTests(unittest.TestCase):
     def test_their_agent_gets_a_task_spec_with_the_description_their_schema_requires(self):
         seen = []
 
-        def make(copy, cmds):
+        def make(copy, cmds, approval=None):
             agent = FakeTeam2Agent(copy)
             seen.append(agent)
             return agent
@@ -97,6 +97,19 @@ class AdapterTests(unittest.TestCase):
         self.assertTrue(spec["description"].strip())
         self.assertIn(SPEC["title"], spec["description"])
         self.assertNotIn("description", self.task["inputs"]["task_spec"])  # our own task is not changed
+
+    def test_their_agent_is_given_our_approval_in_their_format(self):
+        seen = []
+
+        def make(copy, cmds, approval=None):
+            seen.append(approval)
+            return FakeTeam2Agent(copy)
+        adapter.BuilderAdapter(make).run(self.task, self.repo, self.config)
+        given = seen[0]["human_plan_approval"]
+        self.assertIs(given["approved"], True)
+        self.assertEqual(given["approved_ticket_ids"], ["NP-101"])
+        self.assertEqual(given["plan_id"], "run-1")
+        self.assertTrue(given["approved_by"] and given["approved_at"])
 
     def test_the_repo_we_hand_over_is_never_touched(self):
         self.run_with()
@@ -155,7 +168,7 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(result["errors"][0]["code"], "artifacts_dir_invalid")
 
     def test_a_missing_package_is_a_clear_failed_result_not_a_crash(self):
-        def missing(copy, cmds):
+        def missing(copy, cmds, approval=None):
             raise ImportError("No module named 'builder_agent'")
         result = adapter.BuilderAdapter(missing).run(self.task, self.repo, self.config)
         self.assertEqual(result["errors"][0]["code"], "builder_not_installed")
@@ -212,7 +225,7 @@ class CheckScriptTests(unittest.TestCase):
         src = make_tiny_repo()
         try:
             class Good:
-                def __init__(self, copy, cmds):
+                def __init__(self, copy, cmds, approval=None):
                     self.agent = FakeTeam2Agent(copy)
                     self.llm_client = None
 
@@ -225,7 +238,7 @@ class CheckScriptTests(unittest.TestCase):
             self.assertEqual(steps["B. the patch it hands over is not empty"]["status"], check.PASS)
 
             class Empty(Good):
-                def __init__(self, copy, cmds):
+                def __init__(self, copy, cmds, approval=None):
                     self.agent = FakeTeam2Agent(copy, patch="")
                     self.llm_client = None
             with mock.patch.dict(sys.modules, {"builder_agent": stub, "builder_agent.llm_client": stub}):

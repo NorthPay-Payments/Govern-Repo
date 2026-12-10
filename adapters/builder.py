@@ -51,15 +51,28 @@ def _remove_tree(path):
         shutil.rmtree(path, onerror=clear_and_retry)    # older Pythons
 
 
-def default_agent_factory(repo_copy, check_commands):
+def to_native_approval(task, approval):
+    """Our recorded human approval -> the approval section Team 2's Builder wants (see their approval.py)."""
+    return {"human_plan_approval": {
+        "approved": approval["approved"] is True,
+        "approved_by": str(approval.get("approved_by") or "unknown"),
+        "approved_at": str(approval.get("approved_at") or ""),
+        "plan_id": str(task["run_id"]),
+        "approved_ticket_ids": [str(task["inputs"]["ticket_id"])]}}
+
+
+def default_agent_factory(repo_copy, check_commands, native_approval=None):
     """Build Team 2's real agent. Raises ImportError (with install help) if the package is missing."""
     from builder_agent.agent import BuilderAgent
+    from builder_agent.approval import parse_approval_context
     from builder_agent.llm_client import MockLLMClient
+    context = parse_approval_context(native_approval) if native_approval else None
     argv = [shlex.split(c) for c in check_commands]
     argv = [[sys.executable if part == "python" else part for part in command] for command in argv]
     lint = (sys.executable, "-c", "pass")  # our trusted check commands already cover linting and tests
     tests = tuple(argv[0]) if argv else (sys.executable, "-m", "unittest", "discover", "-s", "tests")
-    return BuilderAgent(MockLLMClient(), repo_path=repo_copy, lint_command=lint, test_command=tests)
+    return BuilderAgent(MockLLMClient(), repo_path=repo_copy, lint_command=lint, test_command=tests,
+                        approval_context=context)
 
 
 def _to_dict(native):
@@ -201,7 +214,10 @@ class BuilderAdapter:
             repo_copy = os.path.join(scratch, "repo")
             sandbox.git(["clone", "-q", "--no-hardlinks", repo_path, repo_copy], scratch)
             try:
-                agent = self.make_agent(repo_copy, config["check_commands"])
+                agent = self.make_agent(repo_copy, config["check_commands"], to_native_approval(task, approval))
+            except ValueError as e:
+                return stop("blocked_by_guardrail", "approval_not_accepted",
+                            f"Team 2's Builder did not accept our approval record: {e}")
             except ImportError as e:
                 return stop("failed", "builder_not_installed",
                             f"Team 2's package could not be imported: {e}")

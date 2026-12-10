@@ -1,4 +1,19 @@
 """Try Team 2's REAL Builder (through our adapter) and say plainly what happened.
+
+    python check_real_builder.py ../Target_Repo
+
+Needs Team 2's package installed in THIS Python:
+    pip install "git+https://github.com/NorthPay-Payments/Build-Repo.git@COMMIT_ID"      (ask Team 2 for the URL/commit)
+
+Two calls, both on a throwaway copy of your repo:
+  A. their agent exactly as it ships (its deterministic MOCK model). It only knows a made-up
+     src/northpay/refunds.py, so on Target_Repo the EXPECTED answer is blocked_by_guardrail. That is the
+     guardrail working, so it is reported as INFO, not as a failure.
+  B. their agent with a scripted, valid change to app.py. This is the one that proves the plumbing: it must
+     come back succeeded, with a NON-EMPTY patch that applies, and our own rerun of the checks must pass.
+
+Every line is PASS, FAIL or INFO. Exit codes: 0 all passed, 1 something failed, 2 could not start.
+Nothing here touches your Target_Repo or your audit log.
 """
 import argparse
 import importlib
@@ -77,9 +92,9 @@ def run_checks(repo_src, make_agent=adapter.default_agent_factory):
         # B. scripted valid change, through THEIR real agent
         patch = _scripted_patch(repo)
 
-        def scripted(copy, cmds):
+        def scripted(copy, cmds, approval=None):
             from builder_agent.llm_client import GenerationResponse, MockLLMClient
-            agent = make_agent(copy, cmds)
+            agent = make_agent(copy, cmds, approval)
             agent.llm_client = MockLLMClient([GenerationResponse(patch=patch, tokens=77)])
             return agent
         task, result, crash = _call(orch, repo, art, config, 2, scripted)
