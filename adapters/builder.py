@@ -172,6 +172,30 @@ def _rerun_checks(task, config, original_repo, patch_text):
         sandbox.destroy_workspace(clean)
 
 
+def ignore_bytecode(repo_copy):
+    """Make git ignore Python's compiled files, in OUR throwaway clone only.
+
+    Team 2's sandbox clones the repo again and runs the tests with a cleaned environment that drops
+    PYTHONDONTWRITEBYTECODE, so Python writes __pycache__/*.pyc there, and their own path guardrail then flags it
+    as a modified path outside allowed_paths. A .gitignore committed here is inherited by their clone, and it is
+    not part of their patch (the patch is measured against this commit). The real repo is never touched."""
+    path = os.path.join(repo_copy, ".gitignore")
+    old = b""
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            old = f.read()
+    lines = {line.strip() for line in old.decode("utf-8", "replace").splitlines()}
+    wanted = [rule for rule in ("__pycache__/", "*.pyc") if rule not in lines]
+    if not wanted:
+        return
+    sep = b"" if not old or old.endswith(b"\n") else b"\n"
+    with open(path, "wb") as f:
+        f.write(old + sep + "".join(rule + "\n" for rule in wanted).encode("utf-8"))
+    sandbox.git(["add", ".gitignore"], repo_copy)
+    sandbox.git(["-c", "user.name=manager", "-c", "user.email=manager@invalid",
+                 "commit", "-q", "-m", "ignore compiled python files (manager's throwaway copy)"], repo_copy)
+
+
 def to_native_task(task):
     """A private copy of our task, in the shape Team 2's schema wants.
 
@@ -213,6 +237,7 @@ class BuilderAdapter:
         try:
             repo_copy = os.path.join(scratch, "repo")
             sandbox.git(["clone", "-q", "--no-hardlinks", repo_path, repo_copy], scratch)
+            ignore_bytecode(repo_copy)
             try:
                 agent = self.make_agent(repo_copy, config["check_commands"], to_native_approval(task, approval))
             except ValueError as e:

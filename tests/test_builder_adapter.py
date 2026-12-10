@@ -111,6 +111,26 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(given["plan_id"], "run-1")
         self.assertTrue(given["approved_by"] and given["approved_at"])
 
+    def test_compiled_python_files_in_their_clone_are_ignored_by_git(self):
+        seen = []
+
+        def make(copy, cmds, approval=None):
+            os.makedirs(os.path.join(copy, "__pycache__"), exist_ok=True)
+            with open(os.path.join(copy, "__pycache__", "app.cpython-314.pyc"), "wb") as f:
+                f.write(b"x")
+            # what Team 2's sandbox does: make its OWN fresh clone, then ask git what is untracked
+            own = tempfile.mkdtemp(prefix="their_clone_")
+            self.addCleanup(shutil.rmtree, own, True)
+            sandbox.git(["clone", "-q", "--no-hardlinks", copy, os.path.join(own, "r")], own)
+            os.makedirs(os.path.join(own, "r", "__pycache__"))
+            with open(os.path.join(own, "r", "__pycache__", "app.cpython-314.pyc"), "wb") as f:
+                f.write(b"x")
+            seen.append(sandbox.git(["ls-files", "--others", "--exclude-standard"], os.path.join(own, "r")).strip())
+            return FakeTeam2Agent(copy)
+        adapter.BuilderAdapter(make).run(self.task, self.repo, self.config)
+        self.assertEqual(seen, [""])  # the .pyc is invisible to git, so their guardrail cannot flag it
+        self.assertEqual(sandbox.git(["status", "--porcelain"], self.repo).strip(), "")  # the real repo is untouched
+
     def test_the_repo_we_hand_over_is_never_touched(self):
         self.run_with()
         self.assertEqual(sandbox.git(["status", "--porcelain"], self.repo).strip(), "")
