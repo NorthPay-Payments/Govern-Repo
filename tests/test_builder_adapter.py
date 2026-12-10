@@ -131,6 +131,29 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(seen, [""])  # the .pyc is invisible to git, so their guardrail cannot flag it
         self.assertEqual(sandbox.git(["status", "--porcelain"], self.repo).strip(), "")  # the real repo is untouched
 
+    def test_the_model_is_the_mock_unless_gemini_is_asked_for(self):
+        stub = mock.MagicMock()
+        stub.MockLLMClient = mock.MagicMock(return_value="mock")
+        with mock.patch.dict(sys.modules, {"builder_agent": stub, "builder_agent.llm_client": stub}):
+            self.assertEqual(adapter.pick_llm_client({}), "mock")
+            with self.assertRaises(adapter.BuilderSetupError):
+                adapter.pick_llm_client({"NORTHPAY_BUILDER_LLM": "gemni"})
+            stub.GeminiLLMClient = mock.MagicMock(return_value="live")
+            self.assertEqual(adapter.pick_llm_client({"NORTHPAY_BUILDER_LLM": "gemini", "GEMINI_API_KEY": "k"}), "live")
+            kwargs = stub.GeminiLLMClient.call_args.kwargs
+            self.assertEqual(kwargs["api_key"], "k")
+            stub.GeminiLLMClient = mock.MagicMock(side_effect=ValueError("Gemini mode requires GEMINI_API_KEY."))
+            with self.assertRaises(adapter.BuilderSetupError):
+                adapter.pick_llm_client({"NORTHPAY_BUILDER_LLM": "gemini"})
+
+    def test_a_missing_model_setup_is_reported_not_crashed(self):
+        def broken(copy, cmds, approval=None):
+            raise adapter.BuilderSetupError("Gemini mode requires GEMINI_API_KEY.")
+        result = adapter.BuilderAdapter(broken).run(self.task, self.repo, self.config)
+        validate_result(result, self.task)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["errors"][0]["code"], "builder_not_configured")
+
     def test_the_repo_we_hand_over_is_never_touched(self):
         self.run_with()
         self.assertEqual(sandbox.git(["status", "--porcelain"], self.repo).strip(), "")

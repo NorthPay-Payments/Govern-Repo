@@ -61,17 +61,43 @@ def to_native_approval(task, approval):
         "approved_ticket_ids": [str(task["inputs"]["ticket_id"])]}}
 
 
+class BuilderSetupError(Exception):
+    """The Builder's model could not be set up (a missing key, SDK or a typo in the setting)."""
+
+
+def pick_llm_client(environ=None):
+    """Their model client: the deterministic MOCK by default, or their live Gemini client when asked.
+
+    NORTHPAY_BUILDER_LLM=gemini uses Team 2's own GeminiLLMClient and reads the key and model the way their README
+    says (GEMINI_API_KEY, GEMINI_MODEL). The key is only ever read from the environment: never from a file."""
+    environ = os.environ if environ is None else environ
+    mode = (environ.get("NORTHPAY_BUILDER_LLM") or "mock").strip().lower()
+    if mode == "mock":
+        from builder_agent.llm_client import MockLLMClient
+        return MockLLMClient()
+    if mode != "gemini":
+        raise BuilderSetupError(f"NORTHPAY_BUILDER_LLM must be 'mock' or 'gemini', not {mode!r}")
+    from builder_agent.llm_client import GeminiLLMClient
+    key = (environ.get("GEMINI_API_KEY") or environ.get("LLM_API_KEY") or "").strip()
+    model = (environ.get("GEMINI_MODEL") or environ.get("PRIMARY_MODEL") or "gemini-4-neon").strip()
+    try:
+        return GeminiLLMClient(api_key=key, model=model)
+    except (ValueError, RuntimeError) as e:
+        raise BuilderSetupError(str(e)) from None
+
+
 def default_agent_factory(repo_copy, check_commands, native_approval=None):
     """Build Team 2's real agent. Raises ImportError (with install help) if the package is missing."""
     from builder_agent.agent import BuilderAgent
     from builder_agent.approval import parse_approval_context
     from builder_agent.llm_client import MockLLMClient
     context = parse_approval_context(native_approval) if native_approval else None
+    llm_client = pick_llm_client()
     argv = [shlex.split(c) for c in check_commands]
     argv = [[sys.executable if part == "python" else part for part in command] for command in argv]
     lint = (sys.executable, "-c", "pass")  # our trusted check commands already cover linting and tests
     tests = tuple(argv[0]) if argv else (sys.executable, "-m", "unittest", "discover", "-s", "tests")
-    return BuilderAgent(MockLLMClient(), repo_path=repo_copy, lint_command=lint, test_command=tests,
+    return BuilderAgent(llm_client, repo_path=repo_copy, lint_command=lint, test_command=tests,
                         approval_context=context)
 
 
@@ -240,6 +266,8 @@ class BuilderAdapter:
             ignore_bytecode(repo_copy)
             try:
                 agent = self.make_agent(repo_copy, config["check_commands"], to_native_approval(task, approval))
+            except BuilderSetupError as e:
+                return stop("failed", "builder_not_configured", str(e))
             except ValueError as e:
                 return stop("blocked_by_guardrail", "approval_not_accepted",
                             f"Team 2's Builder did not accept our approval record: {e}")
