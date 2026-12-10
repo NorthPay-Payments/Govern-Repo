@@ -1,30 +1,11 @@
-RUN run-1: NP-101
-  [log] FILES_CHANGED: app.py
-  [log] RETRY: defects found: defects_found: 1 blocking defect: D1 (high) against AC1
   [log] FILES_CHANGED: app.py
   [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC1, D2 (high) against AC1
+  [log] DEFECT: D1 [high] tests/test_refund_generated.py:6: [functional][AC1] Test fails: tests/test_refund_generated.py::RefundGeneratedTests::test_refund_exceeds_refundable_balance_returns_422. Evidence: AssertionError: 404 != 422 self = <test_refund_generated.RefundGeneratedTests testMethod=te...
+  [log] DEFECT: D2 [high] tests/test_refund_generated.py:13: [functional][AC1] Test fails: tests/test_refund_generated.py::RefundGeneratedTests::test_refund_within_refundable_balance_is_accepted. Evidence: AssertionError: False is not true self = <test_refund_generated.RefundGeneratedTests testMet...
   [log] FILES_CHANGED: app.py
   [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC1, D2 (high) against AC1
-  [log] STATE: FAILED_RETRY_LIMIT
+  [log] DEFECT: D1 [high] tests/test_refund_generated.py:14: [functional][AC1] Test fails: tests/test_refund_generated.py::RefundGeneratedApiTests::test_refund_equal_to_refundable_balance_is_accepted. Evidence: AssertionError: False is not true self = <test_refund_generated.RefundGeneratedApiTests...
+  [log] DEFECT: D2 [high] tests/test_refund_generated.py:7: [functional][AC1] Test fails: tests/test_refund_generated.py::RefundGeneratedApiTests::test_refund_exceeds_refundable_balance_returns_422. Evidence: AssertionError: 404 != 422 self = <test_refund_generated.RefundGeneratedApiTests testMet...
   [log] FILES_CHANGED: app.py
-  [log] RETRY: defects found: defects_found: 3 blocking defects: D1 (high) against AC3, D2 (high) against AC1, D3 (high) against AC1
-  [log] FILES_CHANGED: app.py
-  [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC3, D2 (high) against AC1
-  [log] FILES_CHANGED: app.py
-  [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC3, D2 (high) against AC1
-  [log] STATE: FAILED_RETRY_LIMIT
-  [log] FILES_CHANGED: app.py
-  [log] RETRY: defects found: defects_found: 5 blocking defects: D1 (high) against AC3, D2 (high) against AC2, D3 (high) against AC3, D4 (high) against AC4, D5 (high) against AC1
-  [log] FILES_CHANGED: app.py
-  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC2, D2 (high) against AC4, D3 (high) against AC1, D4 (high) against AC3
-  [log] FILES_CHANGED: app.py
-  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC3, D2 (high) against AC2, D3 (high) against AC4, D4 (high) against AC1
-  [log] STATE: FAILED_RETRY_LIMIT
-  [log] FILES_CHANGED: README.md
-  [log] FILES_CHANGED: app.py
-  [log] RETRY: defects found: defects_found: 5 blocking defects: D1 (high) against AC1, D2 (high) against AC1, D3 (high) against AC2, D4 (high) against AC2, D5 (high) against AC3
-  [log] FILES_CHANGED: app.py
-  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC3, D2 (high) against AC1, D3 (high) against AC2, D4 (high) against AC2
-  [log] FILES_CHANGED: app.py
-  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC1, D2 (high) against AC2, D3 (high) against AC2, D4 (high) against AC3
+  [log] NO_PROGRESS: attempt 3: the Builder returned the same patch as attempt 2, so retrying cannot help
   [log] STATE: FAILED_RETRY_LIMIT

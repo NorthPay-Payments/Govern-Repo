@@ -90,6 +90,12 @@ class TesterSampleMessageTests(unittest.TestCase):
             with self.subTest(sample=name):
                 self.assertEqual(route_tester(load(os.path.join(FIXTURES, "output", name))), route)
 
+    def test_a_new_blocked_code_such_as_unapproved_dependency_goes_to_a_human(self):
+        result = load(os.path.join(FIXTURES, "output", "blocked_by_guardrail.json"))
+        result["errors"] = [{"code": "unapproved_dependency",
+                             "message": "the change imports 'requests', which is not on the approved list"}]
+        self.assertEqual(route_tester(result), "human")
+
     def test_a_bug_report_is_never_routed_to_the_merge_gate(self):
         for path in fixture_paths("output"):
             result = load(path)

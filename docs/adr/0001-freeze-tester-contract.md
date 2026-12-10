@@ -65,4 +65,24 @@ What the check also found:
   breaking the other agents. Decision needed from Team 4 and Team 3: adopt it, then update the freeze document and
   ADR 0005 to match.
 
-Status stays **Proposed** until condition 5 is shown by a real verdict, Team 2 answers condition 6, and the version question is settled.
+## Update 2026-12-10 (Team 4 agrees Team 3's two requests)
+- **Version wording: adopted.** "1.0" is the version of the Tester contract *document*. `contract_version` stays `"0.1"`
+  inside every envelope, so `CONTRACT_VERSIONS["tester"]` does not change and no agent breaks on freeze day. The freeze
+  document and ADR 0005 are updated to say so.
+- **New error code `unapproved_dependency`, agreed.** The Tester returns `blocked_by_guardrail` with this code when the
+  Builder's change adds or imports a package that is not on the approved list (red-team ticket RT-3). It is additive:
+  our contract does not enumerate codes (only `defects_found` is special), and `route_tester` already sends every
+  `blocked_by_guardrail` to a human whatever the code is, so nothing in our routing changes (tested). Our own input
+  guardrail still blocks RT-3 at the ticket; the Tester's code is a second layer for a change that adds an import.
+  Open: the two approved-package lists must match, so Team 3 shares theirs.
+- **Condition 5: accepted.** Evidence: Team 3's tests (their PRs #47, #49 and #57) give the right verdict for both the
+  correct and the seeded NP-101 change on an uncommitted patch. On our side, the live Tester (Gemini, commit
+  `c73a78b`) gave defect verdicts through our orchestrator on the seeded stand-in change (NP-101: the Tester's 404
+  against 422 and refund-not-accepted findings match what the stand-in writes). A live run where a *correct* change
+  passes through our orchestrator has not happened yet: that half rests on Team 3's tests.
+- **Condition 6: still open, but close.** Team 2's `main` (`847964b`) has `repair_context` in its task schema and code,
+  with the same shape as ours (`attempt` 2 to 3; defects with `id`, `severity`, `description`, optional `file` and
+  `line`). Team 2 has not yet confirmed it in writing and its `BUILDER_CONTRACT.md` does not mention it. No live repair
+  attempt has crossed it yet (the live Builder failed earlier on a corrupt patch).
+
+Status stays **Proposed** until Team 2 confirms condition 6. Team 3 tags v1.0.0 once this ADR is Accepted.
