@@ -44,6 +44,9 @@ Rules that follow from the decision (all enforced in code and covered by tests):
 - The recorded plan approval travels in trusted config, not in the envelope, so a ticket cannot forge it.
 - `needs_clarification` and `blocked_by_guardrail` from ANY agent stop the run and ask a human; the Builder is
   never retried for them. Only `failed` with the Tester's first error code `defects_found` triggers a retry.
+  The retry also stops early (`NO_PROGRESS` in the audit log, outcome still `failed_retry_limit`) when the Builder sends back
+  exactly the same patch as the attempt before: it was told what is wrong and changed nothing, so another round would only
+  spend tokens. Each retry writes one `DEFECT` line per Tester defect (id, severity, file:line, what is wrong).
 - Budgets and timeouts are per agent; the Tester has 20,000 tokens and 120 seconds (as agreed with Team 3).
 - The manager, not the Builder or Tester, makes every commit, and never to `main`.
 

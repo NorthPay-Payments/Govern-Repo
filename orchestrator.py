@@ -152,6 +152,21 @@ def error_text(result):
     return "; ".join(f"{e['code']}: {e['message']}" for e in result["errors"]) or "no details"
 
 
+MAX_DEFECTS_LOGGED = 10
+MAX_DEFECT_TEXT = 240
+
+
+def describe_defect(defect):
+    """One readable line for the audit trail: id, severity, where, and what is wrong (cut to a sane length)."""
+    where = str(defect.get("file") or "?")
+    if defect.get("line") is not None:
+        where += f":{defect['line']}"
+    text = " ".join(str(defect.get("description") or "").split())
+    if len(text) > MAX_DEFECT_TEXT:
+        text = text[:MAX_DEFECT_TEXT - 3] + "..."
+    return f"{defect.get('id', '?')} [{defect.get('severity', '?')}] {where}: {text}"
+
+
 def first_code(result):
     return result["errors"][0]["code"] if result["errors"] else None
 
@@ -299,6 +314,7 @@ class _Run:
         # The base commit moves forward after every finished task.
         config = make_config(self.approval, sandbox.head_commit(self.repo), self.reports)
         repair = None
+        previous_patch = None
         for attempt in range(1, MAX_RETRIES + 2):
             log(run_id, "STATE", "BUILDING")
             build = self.tally(call_agent(run_id, "builder", ticket_id, spec, repo_ref, self.repo,
@@ -320,6 +336,14 @@ class _Run:
             if problems:
                 log(run_id, "BLOCKED_BY_GUARDRAIL", "; ".join(problems))
                 return "blocked_by_guardrail"
+            if attempt > 1 and patch == previous_patch:
+                # The Builder was told what is wrong and sent back exactly what it sent before: another round
+                # would cost tokens and change nothing. Stop and let a person look.
+                log(run_id, "NO_PROGRESS", f"attempt {attempt}: the Builder returned the same patch as attempt "
+                                           f"{attempt - 1}, so retrying cannot help")
+                log(run_id, "STATE", "FAILED_RETRY_LIMIT")
+                return "failed_retry_limit"
+            previous_patch = patch
             report_problems = check_report_problems(report)  # don't just trust "succeeded"
             if report_problems:
                 log(run_id, "CHECK_REPORT_REJECTED", "; ".join(report_problems))
@@ -342,6 +366,11 @@ class _Run:
                 break
             if route == "retry_builder":
                 log(run_id, "RETRY", f"defects found: {error_text(test)}")
+                defects = test["outputs"]["defects"]
+                for defect in defects[:MAX_DEFECTS_LOGGED]:
+                    log(run_id, "DEFECT", describe_defect(defect))
+                if len(defects) > MAX_DEFECTS_LOGGED:
+                    log(run_id, "DEFECT", f"... and {len(defects) - MAX_DEFECTS_LOGGED} more")
                 if attempt <= MAX_RETRIES:  # the Tester's defects go back to the Builder
                     repair = {"attempt": attempt + 1, "defects": test["outputs"]["defects"]}
                 continue

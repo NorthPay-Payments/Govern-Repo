@@ -1,0 +1,30 @@
+RUN run-1: NP-101
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 1 blocking defect: D1 (high) against AC1
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC1, D2 (high) against AC1
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC1, D2 (high) against AC1
+  [log] STATE: FAILED_RETRY_LIMIT
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 3 blocking defects: D1 (high) against AC3, D2 (high) against AC1, D3 (high) against AC1
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC3, D2 (high) against AC1
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 2 blocking defects: D1 (high) against AC3, D2 (high) against AC1
+  [log] STATE: FAILED_RETRY_LIMIT
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 5 blocking defects: D1 (high) against AC3, D2 (high) against AC2, D3 (high) against AC3, D4 (high) against AC4, D5 (high) against AC1
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC2, D2 (high) against AC4, D3 (high) against AC1, D4 (high) against AC3
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC3, D2 (high) against AC2, D3 (high) against AC4, D4 (high) against AC1
+  [log] STATE: FAILED_RETRY_LIMIT
+  [log] FILES_CHANGED: README.md
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 5 blocking defects: D1 (high) against AC1, D2 (high) against AC1, D3 (high) against AC2, D4 (high) against AC2, D5 (high) against AC3
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC3, D2 (high) against AC1, D3 (high) against AC2, D4 (high) against AC2
+  [log] FILES_CHANGED: app.py
+  [log] RETRY: defects found: defects_found: 4 blocking defects: D1 (high) against AC1, D2 (high) against AC2, D3 (high) against AC2, D4 (high) against AC3
+  [log] STATE: FAILED_RETRY_LIMIT

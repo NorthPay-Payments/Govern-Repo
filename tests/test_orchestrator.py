@@ -210,7 +210,46 @@ class EndToEndTests(QuietAuditMixin, unittest.TestCase):
             return real_builder.run(task, repo_path, config)
         orchestrator.AGENTS["builder"] = never_repairs
         self.assertEqual(self.run_ticket()["outcome"], "failed_retry_limit")
+        # It sends the very same patch back, so a second retry would change nothing: the manager stops early.
+        self.assertEqual(self.builder_calls, 2)
+        self.assertEqual(len([e for e, _ in self.events if e == "NO_PROGRESS"]), 1)
+
+    def test_a_builder_that_changes_its_patch_each_time_still_gets_all_its_retries(self):
+        def tries_something_new(task, repo_path, config, behavior="normal"):
+            self.builder_calls += 1
+            n = self.builder_calls
+            task = dict(task)
+            task["inputs"] = {k: v for k, v in task["inputs"].items() if k != "repair_context"}
+            result = real_builder.run(task, repo_path, config)
+            uri = next(a["uri"] for a in result["artifacts"] if a["type"] == "diff")
+            path = os.path.join(config["artifacts_dir"], uri)
+            with open(path, "a", encoding="utf-8", newline="") as f:  # a different patch every attempt
+                f.write(f"diff --git a/tests/extra_{n}.py b/tests/extra_{n}.py\nnew file mode 100644\n"
+                        f"--- /dev/null\n+++ b/tests/extra_{n}.py\n@@ -0,0 +1 @@\n+X = {n}\n")
+            return result
+        orchestrator.AGENTS["builder"] = tries_something_new
+        self.assertEqual(self.run_ticket()["outcome"], "failed_retry_limit")
         self.assertEqual(self.builder_calls, 3)
+        self.assertEqual([e for e, _ in self.events if e == "NO_PROGRESS"], [])
+
+    def test_the_testers_defects_are_written_to_the_audit_log_with_where_and_why(self):
+        def never_repairs(task, repo_path, config, behavior="normal"):
+            task = dict(task)
+            task["inputs"] = {k: v for k, v in task["inputs"].items() if k != "repair_context"}
+            return real_builder.run(task, repo_path, config)
+        orchestrator.AGENTS["builder"] = never_repairs
+        self.run_ticket()
+        lines = [d for e, d in self.events if e == "DEFECT"]
+        self.assertTrue(lines)
+        self.assertRegex(lines[0], r"^\S+ \[(low|medium|high|critical)\] \S+: \S")
+
+    def test_describe_defect_is_short_and_one_line(self):
+        line = orchestrator.describe_defect({"id": "D1", "severity": "high", "file": "app.py", "line": 12,
+                                             "description": "line one\n   line two " + "x" * 500})
+        self.assertTrue(line.startswith("D1 [high] app.py:12: line one line two"))
+        self.assertNotIn("\n", line)
+        self.assertLessEqual(len(line), 300)
+        self.assertEqual(orchestrator.describe_defect({}), "? [?] ?: ")
 
     # ----- artifacts_dir -----
     def test_tester_gets_an_absolute_artifacts_dir_outside_its_workspace(self):
