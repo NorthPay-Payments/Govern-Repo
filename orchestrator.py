@@ -11,6 +11,14 @@ Flow for one ticket:
         -> commit the Builder's diff, then the Tester's generated tests
   -> HUMAN GATE 2 (merge) once, with every task's commit listed
 
+How the Tester's result is routed (TESTER_CONTRACT.md, section 5):
+  succeeded                          -> commit, then the next task (or the merge gate)
+  failed + first code defects_found  -> the change has bugs: back to the Builder with the defects
+  failed + any other code            -> the Tester itself broke: stop the run
+  needs_clarification                -> a human has to look: stop and flag it
+  blocked_by_guardrail               -> a human has to look: stop and flag it (same as above)
+Neither of the last two ever retries the Builder. Both keep their own status as the outcome,
+so the evaluation report can still count guardrail catches separately.
 """
 import itertools
 import os
@@ -53,7 +61,9 @@ AGENT_BUDGETS = {
     # Team 1's README: the real Planner needs at least 30,000 tokens and 300 s (a Gemini run uses 3,700 to 6,800
     # tokens, and waiting out overload retries has taken 322 s). With less it stops with budget_exceeded.
     "planner": {"max_tokens": 30000, "max_seconds": 300},
-    "builder": dict(BUDGET),
+    # Team 3 reports 30,000 tokens and 300 s worked in their local run with a live model; the old 4,000 / 60 s is far
+    # too small for a live Gemini call (prompt with repo context + retries), so the real Builder would stop at once.
+    "builder": {"max_tokens": 30000, "max_seconds": 300},
     "tester": {"max_tokens": 20000, "max_seconds": 120},
 }
 # Check commands come from HERE (trusted), never from ticket text or the agent.

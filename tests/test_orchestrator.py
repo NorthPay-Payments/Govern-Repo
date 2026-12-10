@@ -444,5 +444,8 @@ class AgentBudgetTests(unittest.TestCase):
         self.assertGreaterEqual(budget["max_tokens"], 30000)
         self.assertGreaterEqual(budget["max_seconds"], 300)
 
+    def test_the_builder_gets_the_budget_that_worked_for_a_live_model(self):
+        self.assertEqual(orchestrator.AGENT_BUDGETS["builder"], {"max_tokens": 30000, "max_seconds": 300})
+
     def test_the_tester_budget_is_unchanged(self):
         self.assertEqual(orchestrator.AGENT_BUDGETS["tester"], {"max_tokens": 20000, "max_seconds": 120})
