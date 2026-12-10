@@ -29,6 +29,7 @@ class FakeTeam2Agent:
         self.patch, self.outputs, self.patch_uri = patch, outputs, patch_uri
 
     def run(self, task):
+        self.seen_task = task
         uri = "sandbox_runs/%s/patch.diff" % task["run_id"]
         artifacts = []
         if self.patch is not None:
@@ -83,6 +84,19 @@ class AdapterTests(unittest.TestCase):
         self.assertIn("manager rerun", report["source"])
         patch = sandbox.read_artifact(self.art, [a["uri"] for a in result["artifacts"] if a["type"] == "diff"][0])
         self.assertIn("validate_refund", patch)
+
+    def test_their_agent_gets_a_task_spec_with_the_description_their_schema_requires(self):
+        seen = []
+
+        def make(copy, cmds):
+            agent = FakeTeam2Agent(copy)
+            seen.append(agent)
+            return agent
+        adapter.BuilderAdapter(make).run(self.task, self.repo, self.config)
+        spec = seen[0].seen_task["inputs"]["task_spec"]
+        self.assertTrue(spec["description"].strip())
+        self.assertIn(SPEC["title"], spec["description"])
+        self.assertNotIn("description", self.task["inputs"]["task_spec"])  # our own task is not changed
 
     def test_the_repo_we_hand_over_is_never_touched(self):
         self.run_with()

@@ -1,4 +1,21 @@
-"""BUILDER ADAPTER (manager side). 
+"""BUILDER ADAPTER (manager side). Lets the manager talk to Team 2's REAL Builder without asking them to change.
+
+Team 2's Builder is a class:   BuilderAgent(llm_client, repo_path).run(task_envelope) -> ResultEnvelope (a dataclass)
+The manager calls agents as:    run(task, repo_path, config) -> result (a dict)
+
+What this adapter does, on our side only:
+  * checks the trusted things first (recorded plan approval, artifacts_dir outside the repo), like our stand-in
+  * gives their agent a THROWAWAY COPY of the repo, because it writes `sandbox_runs/` into the folder it is given
+  * turns their result into our standard result:
+        errors  ["text"]            -> [{"code", "message"}]   (their errors are plain strings)
+        artifact type "patch"       -> "diff", copied into artifacts_dir
+        no check_report             -> WE rerun the trusted check commands on the patch and write the report,
+                                       so "succeeded" is never taken on faith
+        needs_clarification / failed without an error -> an error is added so the result explains itself
+  * keeps their full original result as an artifact ("builder_native_result"-style file) so nothing is lost
+
+`make_agent(repo_copy, check_commands)` builds their agent. The default builds the real one from the installed
+package `builder_agent`, with its deterministic MOCK model client (their live clients are not configured yet).
 """
 import json
 import os
@@ -142,6 +159,19 @@ def _rerun_checks(task, config, original_repo, patch_text):
         sandbox.destroy_workspace(clean)
 
 
+def to_native_task(task):
+    """A private copy of our task, in the shape Team 2's schema wants.
+
+    Their task-envelope schema requires task_spec.description; our contract's task_spec has only id, title and
+    acceptance. We add a description built from those (our contract and the other teams stay unchanged)."""
+    native = json.loads(json.dumps(task))
+    spec = native["inputs"]["task_spec"]
+    if not str(spec.get("description") or "").strip():
+        criteria = "; ".join(str(a) for a in spec.get("acceptance") or [])
+        spec["description"] = f"{spec['title']}. Acceptance: {criteria}" if criteria else str(spec["title"])
+    return native
+
+
 class BuilderAdapter:
     def __init__(self, make_agent=default_agent_factory):
         self.make_agent = make_agent
@@ -180,7 +210,7 @@ class BuilderAdapter:
             saved_flag = os.environ.get("PYTHONDONTWRITEBYTECODE")
             os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
             try:
-                native = agent.run(json.loads(json.dumps(task)))  # their agent gets its own copy of the task
+                native = agent.run(to_native_task(task))  # their agent gets its own copy of the task
             finally:
                 if saved_flag is None:
                     os.environ.pop("PYTHONDONTWRITEBYTECODE", None)
