@@ -22,11 +22,11 @@ def make_tiny_repo():
     """A very small stand-in for the NorthPay repo."""
     src = tempfile.mkdtemp(prefix="tiny_src_")
     os.makedirs(os.path.join(src, "tests"))
-    with open(os.path.join(src, "app.py"), "w") as f:
+    with open(os.path.join(src, "app.py"), "w", newline="\n") as f:
         f.write("VALUE = 1\n")
-    with open(os.path.join(src, "README.md"), "w") as f:
+    with open(os.path.join(src, "README.md"), "w", newline="\n") as f:
         f.write("# tiny\n")
-    with open(os.path.join(src, "tests", "test_app.py"), "w") as f:
+    with open(os.path.join(src, "tests", "test_app.py"), "w", newline="\n") as f:
         f.write("import unittest\nimport app\n\n\nclass T(unittest.TestCase):\n"
                 "    def test_value(self):\n        self.assertEqual(app.VALUE, 1)\n\n\n"
                 "if __name__ == '__main__':\n    unittest.main()\n")
