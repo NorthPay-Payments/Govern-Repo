@@ -26,7 +26,7 @@ A 3-minute screen recording of one end-to-end run (NP-101 with the real Planner,
 ## What we would do next
 - Enforce token budgets (today only time limits are enforced).
 - Run a linter and a coverage tool in the trusted checks, and use a real secret scanner (gitleaks) instead of five patterns.
-- Get all three real agents to finish the golden tickets on Windows (0 of 3 on Dec 11: the Builder's mock model edits a path the target does not have and its patches do not apply on Windows; the real Tester stops for a human because its secret scan needs Gitleaks, which the demo machine does not have).
+- Get all three real agents to finish the golden tickets together (0 of 3 on Windows on Dec 11: the Builder's mock model edits a path the target does not have and its patches do not apply on Windows; the real Tester stops for a human by design, because it runs generated tests only in a network-isolated Linux sandbox and its secret scan needs Gitleaks).
 
 ## Individual bullets (each member edits their own; only claim what the repository shows)
 - **KIEFERV:** author of most of the orchestration code (127 of 141 commits on `main` by Dec 11): contract, orchestrator, sandbox, guardrails, gates, adapters, memory, evaluation harness, schemas, diagrams, ADRs 0001–0006, CI.

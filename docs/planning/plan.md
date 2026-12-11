@@ -56,7 +56,7 @@ Story points (1, 2, 3, 5, 8), sized by the amount of work each story takes. Velo
 | # | Risk | Kind | Likelihood | Impact | Mitigation | Owner | Status (Dec 11) |
 |---|---|---|---|---|---|---|---|
 | R1 | Contract drift between teams breaks integration silently | cross-team | medium | high | One contract file, generated schemas, frozen Tester snapshot, contract tests on each side; change only by RFC and ADR | Team 4 | controlled: schemas match, ADR 0001 Accepted |
-| R2 | The real Builder and Tester do not finish the golden tickets with Team 4's manager | cross-team | high | high | Demo uses the real Planner with the stand-in Builder and Tester; failure report for Team 2 | Team 2, Team 3 / Team 4 PO | open: all three real agents 0 of 3 on Windows (Builder mock model edits a path the target does not have; its patches do not apply on Windows; the Tester answers `needs_clarification`) |
+| R2 | The real Builder and Tester do not finish the golden tickets with Team 4's manager | cross-team | high | high | Demo uses the real Planner with the stand-in Builder and Tester; failure report for Team 2 | Team 2, Team 3 / Team 4 PO | open: all three real agents 0 of 3 on Windows (Builder mock model edits a path the target does not have; its patches do not apply on Windows; the Tester answers `needs_clarification` because it needs Linux and Gitleaks, as Team 3 confirmed on Dec 11) |
 | R3 | AI-generated code or text is accepted without checking | AI | medium | high | Every AI use logged with what was verified; independent audits; tests before merge | AI Practice Lead | controlled: two audits, findings fixed |
 | R4 | An AI assistant states wrong facts with confidence (it happened: the board requirement) | AI | medium | medium | Facts carry evidence and are checked before decisions | Team 4 PO | controlled |
 | R5 | A live model exceeds its budget mid-run; token budgets are not enforced | AI / technical | medium | medium | Time limits enforced; demo uses mock models; token enforcement in backlog | Team 4 | open (S5.5) |
@@ -71,7 +71,7 @@ Story points (1, 2, 3, 5, 8), sized by the amount of work each story takes. Velo
 |---|---|---|---|
 | Planner program (`python -m planner.cli`) and its recorded plans | Team 1 | Team 4 | works through our adapter: NP-101 to NP-103 `done` |
 | Builder class `BuilderAgent(...).run(task)` | Team 2 | Team 4 | adapter written; editable install required; its mock model edits `src/northpay/refunds.py`, which the target does not have; its patches do not apply on Windows |
-| Tester `tester_agent.adapter.run` | Team 3 | Team 4 | passes every `check_real_tester.py` check, but answers `needs_clarification` on NP-101, so the run stops for a human (its history scan needs Gitleaks, which the demo machine does not have); Team 3 tagged `v1.0.0` |
+| Tester `tester_agent.adapter.run` | Team 3 | Team 4 | passes every `check_real_tester.py` check, but answers `needs_clarification` on NP-101, so the run stops for a human (by design: it runs generated tests only in a network-isolated Linux sandbox, and its history scan needs Gitleaks 8.19.1 or newer; the demo machine is Windows without Gitleaks); Team 3 tagged `v1.0.0` |
 | Tester contract document v1.0, envelope "0.1" | Teams 3 and 4 | all | agreed; ADR 0001 Accepted |
 | Shared integration board (brief p.4) | all teams | all | created Dec 11: GitHub Project "NorthPay Integration" in the NorthPay-Payments organisation |
 
