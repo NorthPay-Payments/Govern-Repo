@@ -132,15 +132,15 @@ def run_set(repo, tickets=None):
     saved = {"audit": audit.AUDIT_FILE, "memory": os.environ.get("NORTHPAY_MEMORY"),
              "interactive": os.environ.pop("NORTHPAY_INTERACTIVE", None), "root": orchestrator.ARTIFACTS_ROOT}
     reports = tempfile.mkdtemp(prefix="eval_reports_")
-    audit.AUDIT_FILE = EVAL_AUDIT
-    audit.reset()
+    audit.AUDIT_FILE = EVAL_AUDIT  # appended to, never emptied; run ids continue after the highest one in it
+    first = audit.next_run_number(EVAL_AUDIT)
     os.environ["NORTHPAY_MEMORY"] = "off"  # repeatable: earlier answers must not change a later run
     orchestrator.ARTIFACTS_ROOT = reports
     real_planner = agent_mode()["planner"] == "real"
     rows = []
     try:
         for index, (group, ticket_id, text, expected, misbehave) in enumerate(tickets, start=1):
-            run_id = f"run-{index}"
+            run_id = f"run-{first + index - 1}"
             if real_planner and misbehave and misbehave.startswith("planner:"):
                 misbehave = None  # the "recorded plan" trick only exists in the stand-in Planner
             with contextlib.redirect_stdout(io.StringIO()):

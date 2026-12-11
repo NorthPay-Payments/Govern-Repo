@@ -6,6 +6,7 @@ from unittest import mock
 
 import orchestrator
 import pull_request
+from human_gate import AUTO_WHO, AUTO_WHY
 from tests.test_orchestrator import QuietAuditMixin
 from tests.test_agents import make_tiny_repo
 
@@ -53,6 +54,19 @@ class ContentTests(unittest.TestCase):
         real = render(modes={"planner": "real", "builder": "real", "tester": "real"})
         self.assertNotIn("scripted fakes", real)
         self.assertIn("Tester **real**", real)
+
+    def test_the_footer_never_says_a_human_approved_an_auto_gate(self):
+        self.assertIn("A human approved both gates above.", render())
+        auto_plan = {**PLAN_OK, "approved_by": AUTO_WHO, "why": AUTO_WHY}
+        auto_merge = {**MERGE_OK, "who": AUTO_WHO, "why": AUTO_WHY}
+        for kw, gates in (({"plan_approval": auto_plan, "merge_decision": auto_merge}, "plan and merge gates were"),
+                          ({"merge_decision": auto_merge}, "merge gate was"),
+                          ({"plan_approval": auto_plan}, "plan gate was")):
+            with self.subTest(gates=gates):
+                text = render(**kw)
+                self.assertNotIn("A human approved", text)
+                self.assertIn(f"The {gates} approved automatically", text)
+                self.assertIn(AUTO_WHO, text)
 
     def test_a_rejected_merge_decision_is_shown_as_rejected(self):
         self.assertIn("| rejected |", render(merge_decision={**MERGE_OK, "approved": False}))

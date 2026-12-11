@@ -11,6 +11,7 @@ import os
 import re
 
 from guardrails import SECRET_PATTERNS
+from human_gate import AUTO_WHO
 
 
 def agent_mode():
@@ -43,6 +44,17 @@ def _block(text, limit=4000):
     longest = max([len(m) for m in re.findall(r"~+", text)] + [3])
     fence = "~" * (longest + 1)
     return f"{fence}\n{text}\n{fence}"
+
+
+def approvals_note(plan_approval, merge_decision):
+    """Say who decided the gates: never claim a person approved a gate that auto mode approved."""
+    auto = [name for name, who in (("plan", plan_approval.get("approved_by")), ("merge", merge_decision.get("who")))
+            if who == AUTO_WHO]
+    if not auto:
+        return "A human approved both gates above."
+    gates = " and ".join(auto)
+    return (f"The {gates} gate{'s were' if len(auto) == 2 else ' was'} approved automatically (auto mode, "
+            f"`NORTHPAY_INTERACTIVE` not set): no person decided {'them' if len(auto) == 2 else 'it'}.")
 
 
 def title(ticket):
@@ -89,5 +101,6 @@ def render(run_id, ticket, branch, commit, finished, files, open_questions, plan
                  if "stand-in" in modes.values() else ""),
               f"- Tokens used by agents: {tokens}.",
               f"- Audit trail: {_code(audit_file)}, filter by run id `{run_id}`.", "",
-              "_Fictional company and synthetic data only. A human approved both gates above; nothing was merged to main._", ""]
+              "_Fictional company and synthetic data only. " + approvals_note(plan_approval, merge_decision)
+              + " Nothing was merged to main._", ""]
     return "\n".join(lines)

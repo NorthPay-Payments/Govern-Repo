@@ -6,6 +6,9 @@ from datetime import datetime, timezone
 from audit import log
 import memory
 
+AUTO_WHO = "auto-approve (no human)"
+AUTO_WHY = "auto mode: no human was asked"
+
 
 def _ask(prompt):
     """One answer from the keyboard. A closed input (EOF) counts as no answer, so the gate rejects."""
@@ -21,9 +24,8 @@ def human_gate(run_id, gate_name, summary, auto_answer=True, ticket_id=None):
         who = _ask("  Your name: ") or "unknown"
         approved = _ask("  Approve? (y/n): ").lower() in ("y", "yes")
         why = _ask("  Why: ") or "no reason given"
-    else:
-        who, approved = "alice@northpay.test", auto_answer
-        why = "Looks correct" if approved else "Rejected"
+    else:  # auto mode: no person is asked, and the record says so instead of naming a made-up reviewer
+        who, approved, why = AUTO_WHO, auto_answer, AUTO_WHY
     decision = {"approved": approved, "who": who, "why": why,
                 "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     log(run_id, f"GATE_{gate_name}", json.dumps(decision))
