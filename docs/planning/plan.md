@@ -17,7 +17,7 @@ In scope for Dec 11: golden tickets NP-101 to NP-103 and red-team tickets RT-1 t
 | Anthony Dominguez | Team 4 Product Owner and Team Lead | team decision |
 | Stanley Lin | AI Practice Lead (AI usage log, AI report) | team decision |
 | KIEFERV | Main developer of the orchestration layer | commit history (127 of 141 commits on `main`, Dec 11) |
-| Yoltic Salgado | Team 4 developer | team roster (GitHub team `lizards-bandits`) |
+| Yoltic Salgado | Team 4 member: external support and compiling resources, outside the repository | team roster (GitHub team `lizards-bandits`); Team Lead's record, Dec 11 |
 | Anthony Dominguez | Scrum Master, held together with the Product Owner role | brief p.4: "Roles may be shared in small teams" |
 | KIEFERV | Tech Lead: design and technical decisions, ADRs 0001 to 0006 | `docs/adr/`, commit history |
 | Anthony Dominguez | Quality Lead: Definition of Done, independent verification audits, integration test runs | audits P003 and P006; PRs #4 to #7 |
