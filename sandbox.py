@@ -98,8 +98,36 @@ def read_artifact(artifacts_dir, uri):
 
 
 def patch_paths(patch_text):
-    """Which files does this patch touch?"""
-    return sorted(set(re.findall(r"^diff --git a/\S+ b/(\S+?)\r?$", patch_text, re.MULTILINE)))
+    """Which files does this patch touch? Three sources, and the union is returned (more names = a
+    stricter scope check): git's own patch reader, the same one `git apply` uses, so a section
+    with no `diff --git` header still counts (audit VF-04); the `diff --git` headers; and the
+    `rename from` / `copy from` lines, so the old name of a moved file is checked too."""
+    found = set(re.findall(r"^diff --git a/\S+ b/(\S+?)\r?$", patch_text, re.MULTILINE))
+    found |= set(re.findall(r"^(?:rename|copy) from (.+?)\r?$", patch_text, re.MULTILINE))
+    found |= _paths_git_would_touch(patch_text)
+    return sorted(found)
+
+
+def _paths_git_would_touch(patch_text):
+    """The file names `git apply` would write, from `git apply --numstat -z` (reads, applies nothing).
+    Empty if git can't read the patch, in which case `git apply` would refuse it too."""
+    if not patch_text.strip():
+        return set()
+    with tempfile.TemporaryDirectory(prefix="northpay_numstat_") as outside_any_repo:
+        try:
+            out = git(["apply", "--numstat", "-z", "-"], outside_any_repo, input_text=patch_text)
+        except RuntimeError:
+            return set()
+    paths, fields = set(), out.split("\0")
+    for i, field in enumerate(fields):
+        if field.count("\t") < 2:
+            continue
+        name = field.split("\t", 2)[2]
+        if name:
+            paths.add(name)
+        else:  # rename format: "added\tdeleted\t" then the old and new names as the next two fields
+            paths.update(f for f in fields[i + 1:i + 3] if f)
+    return paths
 
 
 def apply_patch(workspace, patch_text):
@@ -124,10 +152,21 @@ def diff_since(repo, base):
     return git(["diff", "--binary", f"{base}..HEAD"], repo)
 
 
+def split_command(command, windows=None):
+    """Split a command line from configuration into arguments. On Windows, backslashes are path
+    separators: POSIX rules treat them as escapes and turn C:\\venv\\python.exe into C:venvpython.exe
+    (audit VF-08). So on Windows split without POSIX rules and drop one pair of surrounding quotes.
+    `windows` is for tests; by default it follows the machine."""
+    if not (os.name == "nt" if windows is None else windows):
+        return shlex.split(command)
+    return [part[1:-1] if len(part) >= 2 and part[0] == part[-1] and part[0] in "\"'" else part
+            for part in shlex.split(command, posix=False)]
+
+
 def run_command(command, cwd, timeout=60):
     """Run ONE check command from trusted configuration. Never runs ticket text.
     Returns a check-report entry: command, status (passed|failed), exit_code, log."""
-    argv = shlex.split(command)
+    argv = split_command(command)
     if argv and argv[0] == "python":
         argv[0] = sys.executable
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")

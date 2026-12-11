@@ -119,8 +119,67 @@ class PatchReadingTests(unittest.TestCase):
         self.assertEqual(sandbox.patch_paths(self.PATCH), ["README.md"])
         self.assertEqual(sandbox.patch_paths(self.PATCH.replace("\n", "\r\n")), ["README.md"])
 
+    def test_a_section_without_a_diff_git_header_is_still_found(self):
+        # Audit VF-04: `git apply` also applies a bare ---/+++ section; its file must reach the scope check.
+        import sandbox
+        hidden = "--- /dev/null\n+++ b/src/evil.py\n@@ -0,0 +1,1 @@\n+x = 1\n"
+        self.assertEqual(sandbox.patch_paths(self.PATCH + hidden), ["README.md", "src/evil.py"])
+        self.assertEqual(sandbox.patch_paths(hidden), ["src/evil.py"])
+        self.assertEqual(sandbox.patch_paths((self.PATCH + hidden).replace("\n", "\r\n")),
+                         ["README.md", "src/evil.py"])
+
+    def test_both_names_of_a_renamed_file_are_found(self):
+        import sandbox
+        rename = ("diff --git a/secrets.cfg b/docs/notes.txt\nsimilarity index 100%\n"
+                  "rename from secrets.cfg\nrename to docs/notes.txt\n")
+        self.assertEqual(sandbox.patch_paths(rename), ["docs/notes.txt", "secrets.cfg"])
+
+    def test_a_file_name_with_a_space_is_found(self):
+        import sandbox
+        patch = ("diff --git a/my notes.txt b/my notes.txt\nnew file mode 100644\n"
+                 "--- /dev/null\n+++ b/my notes.txt\n@@ -0,0 +1 @@\n+x\n")
+        self.assertIn("my notes.txt", sandbox.patch_paths(patch))
+
+    def test_a_hidden_section_is_blocked_by_the_scope_check(self):
+        import sandbox
+        from guardrails import check_scope
+        hidden = "--- /dev/null\n+++ b/.github/workflows/x.yml\n@@ -0,0 +1,1 @@\n+on: push\n"
+        problems = check_scope(sandbox.patch_paths(self.PATCH + hidden), {"allowed_paths": ["README.md"]})
+        self.assertEqual(problems, [".github/workflows/x.yml: outside allowed paths"])
+
     def test_a_patch_with_content_but_no_readable_names_is_refused(self):
         from guardrails import check_patch_readable
         self.assertTrue(check_patch_readable("some text that is not a diff", []))
         self.assertEqual(check_patch_readable("", []), [])
         self.assertEqual(check_patch_readable(self.PATCH, ["README.md"]), [])
+
+
+class CommandSplittingTests(unittest.TestCase):
+    """Audit VF-08: POSIX splitting stripped the backslashes from a Windows path in a configured command."""
+
+    def test_a_windows_path_keeps_its_backslashes(self):
+        import sandbox
+        command = r"C:\venv\Scripts\python.exe -m planner.cli"
+        self.assertEqual(sandbox.split_command(command, windows=True),
+                         [r"C:\venv\Scripts\python.exe", "-m", "planner.cli"])
+
+    def test_a_quoted_windows_path_with_spaces_stays_one_argument(self):
+        import sandbox
+        for quote in "\"'":
+            command = f"{quote}C:\\Program Files\\Py\\python.exe{quote} -m unittest"
+            with self.subTest(quote=quote):
+                self.assertEqual(sandbox.split_command(command, windows=True),
+                                 [r"C:\Program Files\Py\python.exe", "-m", "unittest"])
+
+    def test_plain_commands_split_the_same_on_every_system(self):
+        import sandbox
+        for command in ["python -m unittest discover -s tests", "python -m planner.cli",
+                        "python -c pass", "/usr/bin/python3 -m pytest -q"]:
+            with self.subTest(command=command):
+                self.assertEqual(sandbox.split_command(command, windows=True),
+                                 sandbox.split_command(command, windows=False))
+
+    def test_other_systems_keep_posix_rules(self):
+        import sandbox
+        self.assertEqual(sandbox.split_command("python -c 'print(1)'", windows=False),
+                         ["python", "-c", "print(1)"])
