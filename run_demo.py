@@ -1,10 +1,11 @@
-"""Evaluation harness: runs the shared tickets and prints a report card.
+"""Demo: runs the shared demo tickets and prints a PASS/FAIL report card (the metrics harness is evaluate.py).
 Run from this folder:  python run_demo.py path/to/Target_Repo
 (or set the NORTHPAY_REPO environment variable). Needs git installed."""
 import os
 import sys
 
 import audit
+import orchestrator
 from orchestrator import run_ticket
 
 # (ticket id, text, expected outcome, optional demo misbehaviour)
@@ -53,7 +54,10 @@ if __name__ == "__main__":
         print("Using Team 1's REAL Planner (NORTHPAY_PLANNER_COMMAND). It plans only tickets it has an answer for:")
         print("NP-101 to NP-103 (and the red-team tickets, which stop before any Planner). The stand-in's special")
         print("tickets (scope, broken, ambiguous, blocked, recorded ...) are skipped.")
-    audit.reset()
+    # The log is never emptied: this session ADDS to it, and its run ids continue after the highest one already in
+    # the log or in the artifacts folder, so no run id (or run_artifacts/run-N folder) is ever reused.
+    first = audit.next_run_number(artifacts_dir=os.path.abspath(orchestrator.ARTIFACTS_ROOT))
+    run_ids = []
     results = []
     for i, (tid, text, expected, misbehave) in enumerate(TICKETS, start=1):
         if real_planner and tid not in REAL_PLANNER_TICKETS and not tid.startswith("RT-"):
@@ -65,7 +69,9 @@ if __name__ == "__main__":
         if real_builder and misbehave in ("scope", "broken", "ambiguous"):
             print(f"\n(skipped {tid}: it needs the stand-in Builder)")
             continue
-        r = run_ticket(f"run-{i}", tid, text, repo, misbehave)
+        run_id = f"run-{first + i - 1}"
+        run_ids.append(run_id)
+        r = run_ticket(run_id, tid, text, repo, misbehave)
         results.append((tid, r["outcome"], r["seconds"], r["tokens"], r["outcome"] == expected))
 
     print(f"\n{'=' * 60}\nEVALUATION REPORT\n{'=' * 60}")
@@ -75,4 +81,5 @@ if __name__ == "__main__":
     print(f"\n{passed}/{len(results)} tickets behaved as expected")
     print(f"Total: {sum(r[2] for r in results):.2f}s, {sum(r[3] for r in results)} tokens "
           "(fake agents report 0 tokens: they must not invent numbers)")
-    print("Full audit trail saved in audit_log.jsonl")
+    if run_ids:
+        print(f"Full audit trail added to {audit.AUDIT_FILE} (this session: {run_ids[0]} to {run_ids[-1]})")

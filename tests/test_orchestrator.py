@@ -9,6 +9,7 @@ import audit
 import orchestrator
 from agents import builder as real_builder, tester as real_tester
 from contract import make_result
+from human_gate import AUTO_WHO
 from tests.test_agents import make_tiny_repo
 
 SPEC = {"id": "NP-101", "title": "Add refunds", "acceptance": ["Reject zero"]}
@@ -469,7 +470,7 @@ class EndToEndTests(QuietAuditMixin, unittest.TestCase):
         orchestrator.AGENTS["builder"] = spy
         self.run_ticket()
         self.assertEqual(seen["run_id"], "run-9")
-        self.assertEqual(seen["approved_by"], "alice@northpay.test")
+        self.assertEqual(seen["approved_by"], AUTO_WHO)  # auto mode in tests: no made-up person
 
 
 if __name__ == "__main__":
