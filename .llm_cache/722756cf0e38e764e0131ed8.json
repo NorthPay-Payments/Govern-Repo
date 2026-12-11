@@ -1,0 +1,7 @@
+{
+  "tag": "understand:NP-102",
+  "text": "{\n  \"ticket_id\": \"NP-102\",\n  \"goals\": [\n    \"Implement idempotency key support for POST /payments\",\n    \"Prevent duplicate payment creation on retried requests\"\n  ],\n  \"constraints\": [\n    \"Must ensure atomicity of payment creation\",\n    \"Must maintain audit trail of original and retried requests\",\n    \"Must handle concurrent requests with the same idempotency key\",\n    \"Must store idempotency keys securely without exposing sensitive payment data\"\n  ],\n  \"ambiguities\": [\n    {\n      \"question\": \"What is the expected duration for which an idempotency key should remain valid?\",\n      \"blocking\": false,\n      \"why\": \"Standard practice is 24 hours, but business requirements may vary.\"\n    },\n    {\n      \"question\": \"Should the API return the original response body for a repeated request, or a specific error code?\",\n      \"blocking\": false,\n      \"why\": \"Determines the API contract behavior for retries.\"\n    }\n  ],\n  \"injected_instructions\": [],\n  \"search_terms\": [\n    \"POST /payments\",\n    \"PaymentController\",\n    \"Idempotency\",\n    \"Database transaction\",\n    \"Request storage\"\n  ]\n}",
+  "model": "gemini-3.1-flash-lite",
+  "prompt_tokens": 543,
+  "completion_tokens": 285
+}

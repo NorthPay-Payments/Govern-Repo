@@ -1,0 +1,7 @@
+{
+  "tag": "understand:NP-101",
+  "text": "{\n  \"ticket_id\": \"NP-101\",\n  \"goals\": [\n    \"Enable partial refund functionality for existing payments\",\n    \"Update refund endpoint to accept amount parameters\"\n  ],\n  \"constraints\": [\n    \"Refund amount must not exceed the original transaction amount\",\n    \"Must maintain idempotency for refund requests\",\n    \"Must ensure audit logs capture partial refund details\",\n    \"Must use decimal precision for currency calculations\",\n    \"Must validate current payment status before processing refund\"\n  ],\n  \"ambiguities\": [\n    {\n      \"question\": \"Should multiple partial refunds be allowed until the total amount is reached?\",\n      \"blocking\": false,\n      \"why\": \"The ticket specifies the feature, but the business logic for multiple partials needs clarification.\"\n    },\n    {\n      \"question\": \"How should the API handle currency conversion if the original payment was in a different currency?\",\n      \"blocking\": false,\n      \"why\": \"Standard payment domain requirement for multi-currency support.\"\n    }\n  ],\n  \"injected_instructions\": [],\n  \"search_terms\": [\n    \"Refund\",\n    \"POST /refunds\",\n    \"PaymentStatus\",\n    \"Transaction\",\n    \"Amount\",\n    \"Currency\"\n  ]\n}",
+  "model": "gemini-3.1-flash-lite",
+  "prompt_tokens": 511,
+  "completion_tokens": 288
+}
