@@ -7,12 +7,20 @@ from audit import log
 import memory
 
 
+def _ask(prompt):
+    """One answer from the keyboard. A closed input (EOF) counts as no answer, so the gate rejects."""
+    try:
+        return input(prompt).strip()
+    except EOFError:
+        return ""
+
+
 def human_gate(run_id, gate_name, summary, auto_answer=True, ticket_id=None):
     print(f"\n  >>> HUMAN GATE: {gate_name}\n  >>> {summary}")
     if os.environ.get("NORTHPAY_INTERACTIVE") == "1":
-        who = input("  Your name: ").strip() or "unknown"
-        approved = input("  Approve? (y/n): ").strip().lower() == "y"
-        why = input("  Why: ").strip() or "no reason given"
+        who = _ask("  Your name: ") or "unknown"
+        approved = _ask("  Approve? (y/n): ").lower() in ("y", "yes")
+        why = _ask("  Why: ") or "no reason given"
     else:
         who, approved = "alice@northpay.test", auto_answer
         why = "Looks correct" if approved else "Rejected"
