@@ -125,8 +125,8 @@ Agents are `run(task, repo_path, config)`.
 
 Team 3's contract document (`TESTER_CONTRACT.md`) is v1.0; the version inside every message envelope stays `"0.1"`
 (v1.0 is the document's version, not the envelope's). After the freeze, changes need an RFC and an ADR on both
-sides. ADR 0001 stays **Proposed** until Team 2 confirms its condition 6 (`repair_context`). What is frozen, what is
-not, and the freeze checklist are in `docs/contract-freeze.md`
+sides. ADR 0001 was Accepted on 2026-12-10. What is frozen, what is not, and the freeze checklist are in
+`docs/contract-freeze.md`
 (decision: `docs/adr/0001-freeze-tester-contract.md`; templates: `docs/rfc/`, `docs/adr/TEMPLATE.md`).
 
 - Each agent has its own version in `contract.CONTRACT_VERSIONS`; results echo the version of their task.
@@ -186,7 +186,7 @@ not, and the freeze checklist are in `docs/contract-freeze.md`
     tests/frozen/            the agreed Tester contract snapshot (the lock)
     docs/             contract-freeze.md, memory-design.md, ADRs (adr/), RFC template (rfc/), diagrams (diagrams/)
 
-The other files at the root (`demo_*.txt`, `NP-101-*.patch`, `np101_*`, `replay_out.txt`) are saved inputs and
+The other files at the root (`NP-101-*.patch`, `np101_*`, `replay_out.txt`) are saved inputs and
 outputs of earlier demo and replay runs; the code does not read them.
 
 ## Plugging in Team 3's real Tester, step by step

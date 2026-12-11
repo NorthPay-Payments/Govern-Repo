@@ -1,6 +1,6 @@
 # ADR 0005: Publish the contract as generated schema files and freeze it per agent
 
-- Status: **Proposed** (each agent's part becomes Accepted when its team freezes its contract document; the Tester's conditions are in ADR 0001)
+- Status: **Proposed** (each agent's part becomes Accepted when its team freezes its contract document; the Tester's part is ADR 0001, Accepted on 2026-12-10)
 - Date: 2026-12-08
 - Deciders: Team 4 (Governance), with Teams 1, 2 and 3 for their own agent
 
