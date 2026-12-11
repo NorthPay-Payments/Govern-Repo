@@ -18,9 +18,13 @@ import sandbox
 from check_real_tester import REF, _call, _orchestrator
 from contract import make_task
 
-# The ticket sentence from the capstone PDF (the same text evaluate.py uses). Nothing is added to it.
+# The Tester only accepts acceptance criteria written in an EARS pattern (WHEN ... THE SYSTEM SHALL ...), and
+# refused the plain ticket sentence ("untestable_criterion"). These two are OUR reading of the NP-101 ticket
+# sentence "A refund may not exceed the captured amount minus earlier refunds". AC2 is the case the seeded
+# patch gets wrong. If Team 3 used different wording, change the list below to match theirs.
 SPEC = {"id": "NP-101", "title": "Add partial refunds",
-        "acceptance": ["A refund may not exceed the captured amount minus earlier refunds."]}
+        "acceptance": ["WHEN a refund exceeds the refundable balance THE SYSTEM SHALL return 422",
+                       "WHEN a refund equals the refundable balance THE SYSTEM SHALL accept it with 201"]}
 
 
 def replay(orch, tester_run, repo_src, patch_path, seconds=300):

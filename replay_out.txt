@@ -1,0 +1,8 @@
+
+=== NP-101-correct.patch ===
+status: needs_clarification   (0.0s, 0 tokens)
+  error untestable_criterion: AC1: Criterion does not follow a recognized EARS pattern. What observable behavior should be tested?
+
+=== NP-101-seeded.patch ===
+status: needs_clarification   (0.0s, 0 tokens)
+  error untestable_criterion: AC1: Criterion does not follow a recognized EARS pattern. What observable behavior should be tested?
