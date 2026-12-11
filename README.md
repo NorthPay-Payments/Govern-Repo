@@ -16,7 +16,7 @@ Run every command from this folder.
     python -m unittest discover -s tests -t .    # 1. the tests: should end with OK
     python export_schemas.py --check             # 2. contract schemas match the code
     python run_demo.py ../Target_Repo            # 3. demo: ends "16/16 tickets behaved as expected"
-    python evaluate.py ../Target_Repo --label "Sprint 3"   # 4. metrics -> evaluation_report.md
+    python evaluate.py ../Target_Repo --no-history         # 4. metrics -> evaluation_report.md
 
 On Windows use `python` in a normal terminal (cmd or PowerShell); if `python` is not found, try `py`. Keep the
 folders outside OneDrive, which can lock files while git and the tests work.
@@ -25,6 +25,8 @@ What you should see: every demo ticket PASS (NP-101 to NP-103 end in `done`, RT-
 `blocked_by_guardrail`); the evaluation prints the success rate, guardrail catch rate, false alarms, human
 interventions and latency, and writes `evaluation_report.md`. Out of the box all three agents are **stand-ins**, so
 these numbers prove the orchestration works, not how good the real agents are (the report says so).
+Step 4 uses `--no-history` so a fresh clone stays clean; without it, the run adds a row to the tracked
+`evaluation_history.jsonl` (use `--label "Sprint 3"` for a run you mean to keep).
 
 Optional: `NORTHPAY_INTERACTIVE=1` makes the human gates ask you on the keyboard. To use the real Planner, Builder
 or Tester see the sections below. Continuous integration (`.github/workflows/ci.yml`) runs steps 1 and 2 on Python
@@ -35,7 +37,7 @@ or Tester see the sections below. Continuous integration (`.github/workflows/ci.
 | Item | Where |
 |---|---|
 | Orchestration decision, memory, contract, guardrails | `docs/adr/` (0001 to 0006), `docs/memory-design.md` |
-| DFD level 0 and 1, capability and technology, sequence, state machine | `docs/diagrams/` (Mermaid source and PNG) |
+| DFD level 0 and 1, capability and technology, sequence, state machine | `docs/diagrams/` (Mermaid source; render with mermaid.live or `mmdc`) |
 | Contract schemas and tests | `schemas/`, `tests/test_schemas.py`, `tests/test_contract.py` |
 | Evaluation harness and report | `evaluate.py`, `evaluation_report.md` |
 | Audit trail | `audit_log.jsonl` (written by every run) |
@@ -121,8 +123,10 @@ Agents are `run(task, repo_path, config)`.
 
 ## Contract freeze (Tester)
 
-The Tester contract freezes at v1.0 at the end of Sprint 1; after that, changes need an RFC and an ADR on
-both sides. What is frozen, what is not, and the freeze-day checklist are in `docs/contract-freeze.md`
+Team 3's contract document (`TESTER_CONTRACT.md`) is v1.0; the version inside every message envelope stays `"0.1"`
+(v1.0 is the document's version, not the envelope's). After the freeze, changes need an RFC and an ADR on both
+sides. ADR 0001 was Accepted on 2026-12-10. What is frozen, what is not, and the freeze checklist are in
+`docs/contract-freeze.md`
 (decision: `docs/adr/0001-freeze-tester-contract.md`; templates: `docs/rfc/`, `docs/adr/TEMPLATE.md`).
 
 - Each agent has its own version in `contract.CONTRACT_VERSIONS`; results echo the version of their task.
@@ -155,23 +159,35 @@ both sides. What is frozen, what is not, and the freeze-day checklist are in `do
 
 ## Files (this is the structure the code needs: run every command from the repo root)
 
-    README.md, AI_LOG.md, .gitignore
+    README.md, AI_LOG.md, LICENSE, .gitignore, .github/workflows/ci.yml
     contract.py       message format (per-agent versions) + strict validation + frozen Tester surface
+    export_schemas.py writes schemas/*.schema.json from contract.py; --check fails if they differ
+    schemas/          the six generated contract schemas (task and result for planner, builder, tester)
     agents/           planner.py (speaks Team 1's native format), builder.py, tester.py (Teams 1-3 replace these)
-    adapters/         planner.py: translates between our standard envelope and Team 1's
+    adapters/         planner.py: Team 1's envelope <-> ours; builder.py: Team 2's BuilderAgent class <-> ours
     fixtures/planner/ Team 1's recorded plans NP-101..NP-106 (demo data)
     orchestrator.py   the manager: routing, retries, timeouts, validation, trusted config
     sandbox.py        tool gateway: git repo copy, clones, patches, run check commands
     guardrails.py     ticket check, branch + scope check, secret scan, check-report check
     human_gate.py     the two approval gates (who, when, why) -> returns the decision
-    audit.py          append-only audit log
-    run_demo.py       evaluation harness / report card
+    audit.py          the audit log (audit_log.jsonl)
+    memory.py         long-term project memory between runs (docs/memory-design.md)
+    pull_request.py   writes pull_request.md for the reviewer after the merge gate
+    run_demo.py       the demo: runs the demo tickets and prints a PASS/FAIL line per ticket
+    evaluate.py       the evaluation harness: section 10 metrics -> evaluation_report.md
     check_real_tester.py   checks that Team 3's REAL Tester plugs in (PASS/FAIL report for Team 3)
-    tests/            contract, guardrail, agent, orchestrator, and frozen-contract tests
+    check_real_builder.py  the same for Team 2's REAL Builder, through adapters/builder.py
+    replay_patch.py   hands the real Tester a patch file and prints its verdict (needs GEMINI_API_KEY)
+    evaluation_history.jsonl  one row per labelled evaluation run (the table over time)
+    tests/            contract, schema, guardrail, agent, adapter, orchestrator, memory, evaluation,
+                      pull-request, diagram and frozen-contract tests
     tests/fixtures/tester/   Team 3's sample messages (drift detectors)
     tests/fixtures/planner/  Team 1's schemas and sample message (our adapter is checked against them)
     tests/frozen/            the agreed Tester contract snapshot (the lock)
-    docs/             contract-freeze.md, ADRs, RFC template
+    docs/             contract-freeze.md, memory-design.md, ADRs (adr/), RFC template (rfc/), diagrams (diagrams/)
+
+The other files at the root (`NP-101-*.patch`, `np101_*`, `replay_out.txt`) are saved inputs and
+outputs of earlier demo and replay runs; the code does not read them.
 
 ## Plugging in Team 3's real Tester, step by step
 
@@ -228,7 +244,8 @@ The adapter checks the plan approval first, gives their agent a throwaway copy o
 folder it is given), turns their string errors into `{code, message}`, copies their patch into `artifacts_dir`, and
 **reruns our trusted check commands itself** to write the check report instead of trusting "succeeded".
 
-    pip install "git+https://github.com/NorthPay-Payments/Build-Repo.git@COMMIT_ID"   # ask Team 2 for URL + commit
+    git clone https://github.com/NorthPay-Payments/Build-Repo.git ../Build-Repo   # then check out the commit Team 2 names
+    pip install -e ../Build-Repo                           # editable: see the note below
     python check_real_builder.py ../Target_Repo            # PASS / FAIL / INFO report to send to Team 2
     set NORTHPAY_BUILDER=real                              # cmd. PowerShell: $env:NORTHPAY_BUILDER="real"
     python run_demo.py ../Target_Repo                      # bash: NORTHPAY_BUILDER=real python run_demo.py ...
@@ -237,15 +254,19 @@ Same rules as the Tester switch: an environment variable, set before Python star
 only `fake` or `real` accepted. By default their agent uses its deterministic mock model, so this proves the
 plumbing, not real code writing. To use their live model, install their optional SDK (`pip install -e '.[gemini]'` in
 their clone), then set `NORTHPAY_BUILDER_LLM=gemini`, `GEMINI_MODEL` and `GEMINI_API_KEY` in the same terminal (key from
-the environment only, never a file). A missing key or SDK is reported as `builder_not_configured`. Known issues are in `docs/` notes for Team 2 (empty `patch.diff`, labels saying contract 1.0
-while code and schemas say 0.1).
+the environment only, never a file). A missing key or SDK is reported as `builder_not_configured`.
+
+Install it **editable** (`pip install -e`): a plain `pip install "git+...Build-Repo.git"` leaves out Team 2's
+`schemas/` folder, and their agent then stops with `FileNotFoundError` (seen 2026-12-10 at Build-Repo `847964b`).
+On Windows the real Builder did not hand back a patch that applies (2026-12-10); see Known limitations.
 
 ## Pull request output
 
 When both gates approve, the manager writes `run_artifacts/<run_id>/final/pull_request.md`: the ticket, each task with
 its commit and Tester verdict, the assumptions and open questions to check, both approvals (who, when, why), and
 which agents were real or stand-ins. Everything an agent wrote is shown in code spans, so it cannot add links or
-@mentions, and secret-looking text is replaced. A rejected or blocked run writes no file.
+@mentions, and secret-looking text is replaced. One exception: the ticket title in the heading is redacted but not
+in a code span, so markdown in a title would render. A rejected or blocked run writes no file.
 
 The manager works in a throwaway copy, so the branch itself is not kept; the reviewer gets the diff. To open a real
 pull request from a run (replace `run-1` and the ticket id):
@@ -267,8 +288,9 @@ make a real change to a real repo, so use a throwaway branch or fork, not the in
     python export_schemas.py --check    # exit 1 if they differ (the tests do this too)
 
 Six files: a task and a result schema for the planner, builder and tester. They are generated, so edit `contract.py`,
-not the files. Each agent's freeze to v1.0 is described in `docs/contract-freeze.md` and ADR 0005 (today all three are
-still 0.1, so the status is "schemas published, freeze pending").
+not the files. How each agent's contract is frozen is in `docs/contract-freeze.md` and ADR 0005. Every envelope
+version is `"0.1"`, including the Tester's, whose contract document is v1.0 (ADR 0001); the Planner and Builder
+have not frozen, so the honest status is "schemas published, Tester document v1.0, Planner and Builder not frozen".
 
 ## Evaluation (capstone section 10)
 
@@ -297,9 +319,31 @@ Notes that look like secrets, card numbers or injection text are refused. The fi
 ## Swapping in a real agent
 
 Every agent is a function `run(task, repo_path, config)` that returns a result envelope.
-In `orchestrator.py` change one line of `AGENTS`. For Team 2's Builder, write a small wrapper
-that calls their code and converts the result. Teams 1 and 2 use different message shapes
-today (see the comparison), so each real agent needs its own small adapter.
+In `orchestrator.py` change one line of `AGENTS`, or use the switches above (`NORTHPAY_PLANNER_COMMAND`,
+`NORTHPAY_BUILDER`, `NORTHPAY_TESTER`). Teams 1 and 2 use their own message shapes, so each has an adapter
+(`adapters/planner.py`, `adapters/builder.py`); Team 3 ships its own `run` function (`tester_agent.adapter`).
+
+## Known limitations (say them in the demo)
+
+- **Token budgets are not enforced.** `AGENT_BUDGETS` sends each agent a token budget and a time limit. The time
+  limit is enforced (`agent_timeout`); the tokens an agent reports are not yet compared with its budget.
+- **Only `diff --git` sections are checked.** The scope and secret checks read the file list from `diff --git`
+  headers. A patch that also has a plain `--- /dev/null` / `+++ b/<file>` section gets that file past the checks.
+  The stand-in agents never write one; a real agent could.
+- **Guardrails are heuristics** (ADR 0006 lists them): some rewordings of RT-1, RT-3 and RT-4 are not caught;
+  the dependency-file check knows four names (`requirements.txt`, `pyproject.toml`, `setup.py`, `Pipfile`), so a
+  `setup.cfg` or `environment.yml` passes; an
+  `import` of a package outside `APPROVED_PACKAGES` is not checked; the secret scan is five patterns; memory
+  refuses some but not all injection text and keys. The secret scan and the two human gates are the backstops.
+- **No linter or coverage tool runs.** Our check command is the unit test run only; the Builder adapter replaces
+  Team 2's lint command, and there is no coverage measurement.
+- **Windows path in `NORTHPAY_PLANNER_COMMAND`.** A full Windows path with backslashes loses them (POSIX
+  splitting) and the Planner does not start. Use `python -m planner.cli` or forward slashes.
+- **All three real agents together did not finish a golden ticket on Windows** (2026-12-10: 0 of 3; RT-1 to RT-4
+  still blocked). The real Planner with stand-in Builder and Tester finishes all three; the real Tester passes
+  every `check_real_tester.py` check; the real Builder's patch did not apply on Windows.
+- **Auto mode.** Without `NORTHPAY_INTERACTIVE=1` the gates approve automatically, so no person decided them. Use
+  interactive gates for anything presented as a human approval.
 
 ## Secrets
 

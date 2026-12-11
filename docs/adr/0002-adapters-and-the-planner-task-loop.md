@@ -28,4 +28,7 @@ approval and ONE merge approval for the whole ticket.
 - The Planner's suggested `paths` never widen what the Builder may write; only our policy decides.
 - A ticket with many tasks takes many Builder and Tester runs; `MAX_TASKS` caps that, and a bigger plan goes
   back to a human.
-- The real Planner program is called through `cli_transport`, which is tested with a stand-in program only.
+- The real Planner program is called through `cli_transport`. The unit tests use a stand-in program; Team 1's real
+  Planner (`python -m planner.cli`, mock model) has also been run through it, and NP-101 to NP-103 ended `done`
+  (README, "The Planner"). On Windows, give the command as `python -m planner.cli` or with forward slashes: a full
+  path with backslashes is split POSIX-style and does not start.
