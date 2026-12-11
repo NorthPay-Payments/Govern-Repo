@@ -2,7 +2,6 @@
 """
 import json
 import os
-import shlex
 import sys
 import subprocess
 import tempfile
@@ -99,7 +98,7 @@ def cli_transport(command, llm="mock", timeout=300):
             path = os.path.join(tmp, "task.json")
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(native_task, f)
-            parts = shlex.split(command)
+            parts = sandbox.split_command(command)
             if parts and parts[0] == "python":
                 parts[0] = sys.executable  # the Python running us (your venv), not whichever 'python' Windows finds first
             argv = [*parts, "--llm", llm]
