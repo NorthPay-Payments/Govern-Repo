@@ -1,6 +1,6 @@
 # ADR 0001: Freeze the Tester contract at v1.0 at the end of Sprint 1
 
-- Status: **Proposed** (becomes Accepted on freeze day, once the conditions below are settled)
+- Status: **Accepted** on 2026-12-10 (all conditions below are settled; the one open point is a documentation fix, listed under condition 6)
 - Date: 2026-12-05
 - Deciders: Team 3 (Tester) and Team 4 (Governance)
 
@@ -85,9 +85,15 @@ What the check also found:
   returned `succeeded` (2,871 tokens, 3.2 s); the seeded patch returned `failed` with one high defect against AC2 (2,834
   tokens, 5.0 s). One run each, so this shows the verdicts are right here, not how often. A correct change going through
   the whole orchestrator with the real Builder has not happened yet.
-- **Condition 6: still open, but close.** Team 2's `main` (`847964b`) has `repair_context` in its task schema and code,
-  with the same shape as ours (`attempt` 2 to 3; defects with `id`, `severity`, `description`, optional `file` and
-  `line`). Team 2 has not yet confirmed it in writing and its `BUILDER_CONTRACT.md` does not mention it. No live repair
-  attempt has crossed it yet (the live Builder failed earlier on a corrupt patch).
+- **Condition 6: accepted.** Team 2 confirmed in writing on 2026-12-10. Their `docs/BUILDER_CONTRACT.md` (Build-Repo
+  commit `6edc76d`) now has a section on `inputs.repair_context`: optional and nullable, `attempt` 2 to 3, `defects` mapped
+  1:1 from the Tester's defects, with `id`, `severity` and `description` required and `file` and `line` optional, unknown
+  fields rejected, and defect text treated as data. This matches our shape. No live repair attempt has crossed it yet,
+  because the live Builder still fails earlier on invalid patches. Two notes, neither blocking: (a) their document lists
+  severity as `critical`, `major` or `minor`, while ours and the Tester's are `critical`, `high`, `medium`, `low`; their
+  schema accepts any non-empty string, so nothing breaks, and we have asked them to correct the wording; (b) their
+  "branch continuity" rule checks out the existing task branch on a retry, and falls back to creating it from `base` when
+  it does not exist. Our manager gives every attempt a clean clone of `main`, so the fallback is what runs.
 
-Status stays **Proposed** until Team 2 confirms condition 6. Team 3 tags v1.0.0 once this ADR is Accepted.
+Status is **Accepted**. Team 3 tags v1.0.0 now. This ADR records agreement on the Tester's document and the shared
+envelope; it does not claim any ticket has passed end to end with all three real agents.
