@@ -1,0 +1,78 @@
+diff --git a/app.py b/app.py
+index be0f757..b84e451 100644
+--- a/app.py
++++ b/app.py
+@@ -10,6 +10,7 @@ class PaymentHandler(BaseHTTPRequestHandler):
+     payments = {}
+     payment_path = re.compile(r"^/payments/([^/]+)$")
+     capture_path = re.compile(r"^/payments/([^/]+)/capture$")
++    refund_path = re.compile(r"^/payments/([^/]+)/refunds$")
+ 
+     def _send_json(self, status, payload):
+         body = json.dumps(payload).encode("utf-8")
+@@ -43,6 +44,10 @@ class PaymentHandler(BaseHTTPRequestHandler):
+ 
+     def do_POST(self):
+         path = urlsplit(self.path).path
++        refund_match = self.refund_path.fullmatch(path)
++        if refund_match:
++            self.refund(refund_match.group(1))
++            return
+         capture_match = self.capture_path.fullmatch(path)
+         if capture_match:
+             payment = self.payments.get(capture_match.group(1))
+@@ -89,6 +94,30 @@ class PaymentHandler(BaseHTTPRequestHandler):
+         self.payments[payment["id"]] = payment
+         self._send_json(201, payment)
+ 
++    def refund(self, payment_id):
++        payment = self.payments.get(payment_id)
++        if payment is None:
++            self._send_json(404, {"error": "payment not found"})
++            return
++        if payment["status"] != "captured":
++            self._send_json(409, {"error": "only captured payments can be refunded"})
++            return
++        payload = self._read_json()
++        if payload is None:
++            return
++        amount = payload.get("amount")
++        if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not amount > 0:
++            self._send_json(422, {"error": "refund amount must be positive"})
++            return
++        refunded = payment.get("refunded", 0.0)
++        remaining = round(payment["amount"] - refunded, 2)
++        if amount > remaining:
++            self._send_json(422, {"error": "refund exceeds the refundable balance"})
++            return
++        payment["refunded"] = round(refunded + amount, 2)
++        self._send_json(201, {"payment_id": payment_id, "amount": amount,
++                              "refundable_balance": round(remaining - amount, 2)})
++
+     def do_GET(self):
+         payment_match = self.payment_path.fullmatch(urlsplit(self.path).path)
+         if payment_match is None:
+diff --git a/tests/test_refunds.py b/tests/test_refunds.py
+new file mode 100644
+index 0000000..4604efe
+--- /dev/null
++++ b/tests/test_refunds.py
+@@ -0,0 +1,18 @@
++import unittest
++
++from test_api import PaymentApiTests
++
++
++class RefundRouteTests(PaymentApiTests):
++    def test_refund_of_unknown_payment_is_not_found(self):
++        status, _ = self.request("POST", "/payments/missing/refunds", {"amount": 1})
++        self.assertEqual(status, 404)
++
++    def test_refund_before_capture_conflicts(self):
++        _, created = self.request("POST", "/payments", {"amount": 10, "currency": "USD"})
++        status, _ = self.request("POST", f"/payments/{created['id']}/refunds", {"amount": 1})
++        self.assertEqual(status, 409)
++
++
++if __name__ == "__main__":
++    unittest.main()
