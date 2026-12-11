@@ -20,7 +20,6 @@ package `builder_agent`, with its deterministic MOCK model client (their live cl
 import json
 import os
 import re
-import shlex
 import shutil
 import sys
 import tempfile
@@ -93,7 +92,7 @@ def default_agent_factory(repo_copy, check_commands, native_approval=None):
     from builder_agent.llm_client import MockLLMClient
     context = parse_approval_context(native_approval) if native_approval else None
     llm_client = pick_llm_client()
-    argv = [shlex.split(c) for c in check_commands]
+    argv = [sandbox.split_command(c) for c in check_commands]
     argv = [[sys.executable if part == "python" else part for part in command] for command in argv]
     lint = (sys.executable, "-c", "pass")  # our trusted check commands already cover linting and tests
     tests = tuple(argv[0]) if argv else (sys.executable, "-m", "unittest", "discover", "-s", "tests")
