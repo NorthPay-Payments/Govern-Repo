@@ -160,6 +160,21 @@ class FakeAgentTests(unittest.TestCase):
         self.assertEqual(result["outputs"]["defects"][0]["severity"], "high")
         self.assertIn("[functional][AC1]", result["outputs"]["defects"][0]["description"])
 
+    def test_replayed_patch_is_applied_instead_of_the_made_up_change(self):
+        patch_file = os.path.join(self.artifacts, "replay.patch")
+        with open(patch_file, "w", newline="") as f:
+            f.write("diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n@@ -1 +1,2 @@\n"
+                    " VALUE = 1\n+REPLAYED = True\n")
+        os.environ["NORTHPAY_BUILDER_REPLAY_PATCH"] = patch_file
+        try:
+            result = self.build()
+        finally:
+            del os.environ["NORTHPAY_BUILDER_REPLAY_PATCH"]
+        self.assertEqual(result["status"], "succeeded")
+        diff = self.diff_of(result)
+        self.assertIn("+REPLAYED = True", diff)
+        self.assertNotIn("TODO", diff)
+
     def test_repair_attempt_passes_the_tester(self):
         built = self.build(repair={"attempt": 2, "defects": DEFECTS})
         result = self.verify_with(self.diff_of(built))

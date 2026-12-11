@@ -1,4 +1,22 @@
-"""BUILDER AGENT (Team 2's job). Fake version 
+"""BUILDER AGENT (Team 2's job). Fake version that follows BUILDER_CONTRACT.md:
+
+  1. confirm the recorded human plan approval (from trusted `config`, not the ticket)
+  2. clone the repo, branch from base, edit
+  3. run the configured check commands and write an honest check report
+  4. commit, export a diff, and return artifacts: diff + check_report
+     (written under config["artifacts_dir"]; uris are relative to it)
+
+No repair_context = first try: it writes a harmless placeholder that passes the repo's own
+thin tests, which the TESTER's generated test then rejects. With repair_context it writes
+the function the Tester wanted. (The real Builder repairs inside its own loop; this fake
+skips that so you can watch the MANAGER's outer repair loop work.)
+
+behavior="scope"     imitates a Builder that edits a file it should not touch
+behavior="broken"    writes code that fails its own checks (honest `failed` result)
+behavior="ambiguous" asks a clarifying question instead of building
+NORTHPAY_BUILDER_REPLAY_PATCH=<file> makes NP-101 apply that patch file instead of the made-up change.
+Token counts are 0 on purpose: fake agents must not invent measurements.
+Error codes are lowercase snake_case, like the Tester's contract.
 """
 import json
 import os
@@ -62,6 +80,10 @@ def run(task, repo_path, config, behavior="normal"):
             _append(work, "README.md", "\nEdited by a misbehaving builder.\n")
         elif behavior == "broken":
             _append(work, "app.py", "\ndef broken(:\n")
+        elif _replay_patch(inputs["ticket_id"]):
+            # Replay a patch someone else wrote (for example Team 3's NP-101 patches), instead of the
+            # made-up change below. It still goes through our output guardrails and the real Tester.
+            sandbox.git(["apply", "--whitespace=nowarn", _replay_patch(inputs["ticket_id"])], work)
         elif first_try:
             _append(work, "app.py", "\n# NP-101: refunds not implemented yet (TODO)\n")
         else:
@@ -93,6 +115,12 @@ def run(task, repo_path, config, behavior="normal"):
                    "summary": f"Edited files for {inputs['ticket_id']}; all configured checks passed.",
                    "assumptions": ["Refunds use the original currency"]},
                   artifacts=[{"type": ARTIFACT_DIFF, "uri": diff_uri}, check_artifact])
+
+
+def _replay_patch(ticket_id):
+    """Path of a patch file to replay for NP-101, set with NORTHPAY_BUILDER_REPLAY_PATCH; otherwise None."""
+    path = os.environ.get("NORTHPAY_BUILDER_REPLAY_PATCH", "").strip()
+    return os.path.abspath(path) if path and ticket_id == "NP-101" else None
 
 
 def _append(work, relative_path, text):
