@@ -1,8 +1,9 @@
 
 === NP-101-correct.patch ===
-status: needs_clarification   (0.0s, 0 tokens)
-  error untestable_criterion: AC1: Criterion does not follow a recognized EARS pattern. What observable behavior should be tested?
+status: succeeded   (3.2s, 2871 tokens)
 
 === NP-101-seeded.patch ===
-status: needs_clarification   (0.0s, 0 tokens)
-  error untestable_criterion: AC1: Criterion does not follow a recognized EARS pattern. What observable behavior should be tested?
+status: failed   (5.0s, 2834 tokens)
+  error defects_found: 1 blocking defect: D1 (high) against AC2
+  defect [high] tests/test_refunds_generated.py:14 [functional][AC2] Test fails: tests/test_refunds_generated.py::RefundGeneratedTests::test_refund_equals_refundable_balance_accepts_with_201. Evidence: AssertionError: False is not true
+self = <test_refunds_generated.RefundGeneratedTests testMethod=test_refund_equals_refundable_balance_accepts_with_2

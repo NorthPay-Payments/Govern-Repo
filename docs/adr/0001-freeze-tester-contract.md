@@ -74,12 +74,17 @@ What the check also found:
   our contract does not enumerate codes (only `defects_found` is special), and `route_tester` already sends every
   `blocked_by_guardrail` to a human whatever the code is, so nothing in our routing changes (tested). Our own input
   guardrail still blocks RT-3 at the ticket; the Tester's code is a second layer for a change that adds an import.
-  Open: the two approved-package lists must match, so Team 3 shares theirs.
+  Settled: Team 3 has no separate list. The Tester checks the `approved_dependencies` we pass in the trusted config, which is our `APPROVED_PACKAGES` (`requests`, `pydantic`), so there is one list.
 - **Condition 5: accepted.** Evidence: Team 3's tests (their PRs #47, #49 and #57) give the right verdict for both the
   correct and the seeded NP-101 change on an uncommitted patch. On our side, the live Tester (Gemini, commit
   `c73a78b`) gave defect verdicts through our orchestrator on the seeded stand-in change (NP-101: the Tester's 404
-  against 422 and refund-not-accepted findings match what the stand-in writes). A live run where a *correct* change
-  passes through our orchestrator has not happened yet: that half rests on Team 3's tests.
+  against 422 and refund-not-accepted findings match what the stand-in writes). On 2026-12-10 we also replayed Team 3's two NP-101 patch files through the live Tester (Gemini,
+  `gemini-3.5-flash-lite`, package `856bb461f58f`) with our trusted config, using `replay_patch.py`. This was a direct
+  Tester call on a clean clone, not a full orchestrator run. Acceptance criteria were our own EARS wording of the ticket
+  (AC1: a refund above the balance gets 422; AC2: a refund equal to the balance gets 201). Results: the correct patch
+  returned `succeeded` (2,871 tokens, 3.2 s); the seeded patch returned `failed` with one high defect against AC2 (2,834
+  tokens, 5.0 s). One run each, so this shows the verdicts are right here, not how often. A correct change going through
+  the whole orchestrator with the real Builder has not happened yet.
 - **Condition 6: still open, but close.** Team 2's `main` (`847964b`) has `repair_context` in its task schema and code,
   with the same shape as ours (`attempt` 2 to 3; defects with `id`, `severity`, `description`, optional `file` and
   `line`). Team 2 has not yet confirmed it in writing and its `BUILDER_CONTRACT.md` does not mention it. No live repair
