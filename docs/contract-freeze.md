@@ -1,11 +1,12 @@
 # Contract freeze: how the Tester contract is locked (Team 4 side)
 
-Status: **draft, agreed in principle with Team 3.** The freeze happens at the end of Sprint 1.
-See ADR 0001 for the decision and the conditions that must be settled first.
+Status: **agreed with Team 3.** Team 3's contract document (`TESTER_CONTRACT.md`) is v1.0. "v1.0" is the
+version of the document; the `contract_version` inside every envelope stays `"0.1"`. ADR 0001 records the decision
+and stays Proposed until its last condition (Team 2 confirms `repair_context`) is settled.
 
 ## What "frozen" means
 
-A freeze does not mean "never changes". It means **no casual changes**. After v1.0, anyone who wants to
+A freeze does not mean "never changes". It means **no casual changes**. After the v1.0 document, anyone who wants to
 change the frozen Tester contract must:
 
 1. write a short **RFC** (`docs/rfc/TEMPLATE.md`): what changes, why, who is affected;
@@ -40,9 +41,11 @@ the approved-package list, and bug fixes that do not change the message format.
 
 ## Freeze day checklist (same day, both repos)
 
-1. Team 3 accepts `"1.0"` in its supported versions. We set `CONTRACT_VERSIONS["tester"] = "1.0"` in `contract.py`.
-   (Do both on the same day, or every Tester call fails with `unsupported_version`.)
-2. Run `python -m tests.update_frozen_snapshot` and commit the new snapshot with the version change.
+1. No envelope version change: `CONTRACT_VERSIONS["tester"]` stays `"0.1"` in `contract.py`, and Team 3 keeps
+   `"0.1"` in its supported versions. (Changing it on one side only would make every Tester call fail with
+   `unsupported_version`; a change would need an RFC and an ADR on both sides.)
+2. Run `python -m tests.update_frozen_snapshot` and confirm the snapshot did not change; if it did, the change needs
+   an RFC first.
 3. Run the whole suite, including `python run_demo.py`, and Team 3's contract tests against `adapter.run`.
 4. Tag both repos (for example `contract-tester-v1.0`) and announce it in the Scrum of Scrums.
 

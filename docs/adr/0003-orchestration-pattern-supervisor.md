@@ -19,7 +19,7 @@ two. Our situation:
 ## Options considered
 1. **Supervisor (hierarchical).** One orchestrator calls each agent and decides what happens next. Agents never
    talk to each other. All state, limits and gates live in one place.
-   *For:* one place to enforce guardrails and budgets; one audit trail; agents stay simple and independent;
+   *For:* one place to enforce guardrails and budgets (today: time limits; see Decision); one audit trail; agents stay simple and independent;
    easy to mock any agent. *Against:* the orchestrator is a single point of failure and has the most code.
 2. **Sequential pipeline with feedback loops.** A fixed chain (Planner, Builder, Tester) where each agent's
    output is the next one's input, with a back-edge from Tester to Builder.
@@ -39,7 +39,7 @@ loop: Plan, human plan gate, then for each task Build, Test (retry Build on `def
 `MAX_RETRIES` = 2 retries, so 3 attempts), Commit, then the human merge gate. Option 3 and option 4 were
 rejected because they cannot give us a trustworthy audit trail.
 
-Rules that follow from the decision (all enforced in code and covered by tests):
+Rules that follow from the decision (enforced in code and covered by tests, except where a rule says otherwise):
 - Agents never call each other; they only receive a task envelope and return a result envelope.
 - The recorded plan approval travels in trusted config, not in the envelope, so a ticket cannot forge it.
 - `needs_clarification` and `blocked_by_guardrail` from ANY agent stop the run and ask a human; the Builder is
@@ -47,7 +47,9 @@ Rules that follow from the decision (all enforced in code and covered by tests):
   The retry also stops early (`NO_PROGRESS` in the audit log, outcome still `failed_retry_limit`) when the Builder sends back
   exactly the same patch as the attempt before: it was told what is wrong and changed nothing, so another round would only
   spend tokens. Each retry writes one `DEFECT` line per Tester defect (id, severity, file:line, what is wrong).
-- Budgets and timeouts are per agent; the Tester has 20,000 tokens and 120 seconds (as agreed with Team 3).
+- Budgets and timeouts are per agent (`AGENT_BUDGETS`; the Tester has 20,000 tokens and 120 seconds, as agreed with
+  Team 3). The time limit is enforced (`agent_timeout`). The token budget is sent to the agent, but the manager does
+  not yet compare it with the tokens the agent reports: that rule is **not** enforced today.
 - The manager, not the Builder or Tester, makes every commit, and never to `main`.
 
 See the state machine, sequence diagram and data flow diagrams in `docs/diagrams/`.
@@ -55,8 +57,8 @@ See the state machine, sequence diagram and data flow diagrams in `docs/diagrams
 ## Consequences
 - **Easier:** one audit log with run IDs; one place to add a guardrail; swapping a mock for a real agent is a
   one-line change plus an adapter (ADR 0002).
-- **Harder:** the orchestrator carries all the policy, so it is the part that most needs tests (183 today) and
-  review. It is a single point of failure by design; a crash stops the run rather than letting agents continue
+- **Harder:** the orchestrator carries all the policy, so it is the part that most needs tests and
+  review (`tests/test_orchestrator.py` is the largest test file). It is a single point of failure by design; a crash stops the run rather than letting agents continue
   unsupervised.
 - **Known limit:** our end result is a reviewed feature branch and a final diff artifact in a sandbox copy of the
   repo. It is not a GitHub pull request; the original repo is never touched.

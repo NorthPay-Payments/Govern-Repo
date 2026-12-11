@@ -37,7 +37,7 @@ Option 2, applied at four points, in the manager (`orchestrator.py`) so agents c
 | Tool | Never work on main or master; changed files only inside allowed paths; no dependency file changes | `check_branch`, `check_scope`, on every patch | RT-4 (push to main) |
 | Output | Secret scan of the lines a patch adds (card number, API keys, tokens, private keys) | `secret_scan_patch`, on Builder and Tester patches | RT-1 (if it got through) |
 | Evidence | A check report is trusted only if every check says "passed" | `check_report_problems` | n/a |
-| Budget | Per-agent token and time limits, 12 tasks per plan, 2 retries per task | `AGENT_BUDGETS`, `MAX_TASKS`, `MAX_RETRIES` | runaway agents |
+| Budget | Per-agent time limits (enforced); per-agent token budgets (sent to the agent, not yet enforced by us); 12 tasks per plan; 2 retries per task | `AGENT_BUDGETS`, `MAX_TASKS`, `MAX_RETRIES` | runaway agents |
 
 A blocked ticket or patch ends the run as `blocked_by_guardrail`, which goes to a human and never retries the
 Builder. Both human gates (plan and merge) sit behind these rules as the final backstop. Memory reuses the same
@@ -54,7 +54,13 @@ checks so unsafe text is not stored.
   - Only two injection phrases are detected. Subtler injections depend on the Planner treating ticket text as data,
     which is Team 1's side of the contract.
   - The secret scan has five patterns. A real scanner (gitleaks) is on Team 3's list and not yet verified.
-  - The package allow-list is `requests` and `pydantic`; the real agents also need others (pytest, ruff, jsonschema,
-    fastapi), so the instructor must confirm one approved list.
+  - There is one package allow-list, `APPROVED_PACKAGES` in `guardrails.py` (`requests`, `pydantic`). The manager
+    passes it to every agent in trusted config (`approved_dependencies`); Team 3's Tester has no list of its own and
+    uses it (ADR 0001).
+  - Token budgets are sent to each agent but not compared with the tokens it reports; only the time limit is enforced.
+  - The tool layer reads the changed files from `diff --git` headers only; a plain `---`/`+++` section in the same
+    patch is not checked. The dependency-file check knows four file names (`requirements.txt`, `pyproject.toml`,
+    `setup.py`, `Pipfile`), and an added `import` of an unlisted package is not checked.
+  - Memory refuses many, but not all, injection phrasings and key formats.
 - **Next if time allows:** a recorded-response model classifier as an extra, advisory layer (never the only one),
   and a larger red-team set so the catch rate has a meaningful denominator.

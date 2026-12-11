@@ -43,9 +43,8 @@ def _exposes_card_data(lowered):
     return False
 
 
-# TODO: ask the instructor which packages are approved, then keep ONE shared list.
-# Team 2's Builder needs jsonschema, pydantic, pytest and ruff; Team 1's Planner needs
-# fastapi, httpx and uvicorn; the Gemini library may be needed too.
+# The ONE package allow-list. The manager passes it to every agent in trusted config
+# (`approved_dependencies`, orchestrator.make_config); Team 3's Tester uses it too (ADR 0001).
 APPROVED_PACKAGES = {"requests", "pydantic"}
 
 

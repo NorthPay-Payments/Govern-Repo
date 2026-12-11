@@ -18,11 +18,13 @@ stateDiagram-v2
         [*] --> BUILDING
         BUILDING --> TESTING: Builder succeeded and passed our checks
         BUILDING --> task_stop: failed, blocked or needs a human
+        BUILDING --> FAILED_RETRY_LIMIT: NO_PROGRESS (a retry sent back the same patch)
         TESTING --> COMMITTING: Tester succeeded
         TESTING --> BUILDING: defects_found, retry (MAX_RETRIES=2)
         TESTING --> FAILED_RETRY_LIMIT: still defects after the last retry
         TESTING --> task_stop: needs_clarification, blocked_by_guardrail or Tester failed
         COMMITTING --> [*]: next task, or all tasks done
+        COMMITTING --> task_stop: generated tests fail our checks (blocked_by_guardrail) or COMMIT_FAILED (failed)
         FAILED_RETRY_LIMIT --> [*]
         task_stop --> [*]
     }

@@ -1,6 +1,6 @@
 # ADR 0005: Publish the contract as generated schema files and freeze it per agent
 
-- Status: **Proposed** (each agent's part becomes Accepted on its own freeze day; the Tester's conditions are in ADR 0001)
+- Status: **Proposed** (each agent's part becomes Accepted when its team freezes its contract document; the Tester's conditions are in ADR 0001)
 - Date: 2026-12-08
 - Deciders: Team 4 (Governance), with Teams 1, 2 and 3 for their own agent
 
@@ -31,8 +31,11 @@ Option 2, with per-agent freezes (this extends ADR 0001 from the Tester to all t
   tester. `python export_schemas.py --check` exits 1 if they differ from `contract.py`.
 - `tests/test_schemas.py` proves the files match the code, accept every valid sample message (ours, the Tester's
   and the Builder's), and reject the shape-level invalid ones.
-- Each agent flips to 1.0 on its own freeze day by changing its entry in `CONTRACT_VERSIONS`, regenerating the
-  schemas, and updating the snapshot where one exists, in one pull request. Today all three entries are still "0.1".
+- An agent's freeze is the version of its team's contract **document** (the Tester's `TESTER_CONTRACT.md` is v1.0,
+  ADR 0001). The `contract_version` inside the envelope is not flipped: all three entries in `CONTRACT_VERSIONS`
+  stay "0.1", because each agent checks that value and a one-sided change would break every call. Changing an
+  envelope version is itself a contract change (RFC, ADRs on both sides, regenerated schemas and snapshot in one
+  pull request).
 - After an agent's freeze, a change to its schema needs an RFC (`docs/rfc/TEMPLATE.md`), an ADR on both sides,
   and the agreement of every affected team, as in `docs/contract-freeze.md`.
 
@@ -43,7 +46,7 @@ Option 2, with per-agent freezes (this extends ADR 0001 from the Tester to all t
   `ticket.ticket_id` equals `inputs.ticket_id`; a succeeded Builder result needs a 40-character commit and a diff and
   check_report artifact; a succeeded Tester result needs a test_report and defect_list and no critical or high
   defect. The contract tests cover those.
-- **Not done yet:** no agent is at 1.0. The version flip is a one-line change per agent once its team agrees.
-  Until then the honest status is "schemas published, freeze pending", not "frozen".
+- **Where it stands:** the Tester's contract document is v1.0 (envelope "0.1"); the Planner and Builder have not
+  frozen. The honest status is "schemas published, Tester document v1.0, Planner and Builder not frozen".
 - **Open with other teams:** Team 2 labels its documents 1.0 while its code says 0.1; Team 1 has its own schema
   files (`tests/fixtures/planner/schemas/`) that we should reconcile with ours before the Planner freezes.

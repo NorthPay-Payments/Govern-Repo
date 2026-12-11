@@ -14,7 +14,7 @@ sequenceDiagram
 
     TA->>OR: ticket NP-101 (title, description)
     OR->>AU: CHECKING_TICKET
-    Note over OR: input guardrail: ticket text is DATA. Injection, secrets, unknown packages are blocked here (RT-1 to RT-4)
+    Note over OR: input guardrail: ticket text is DATA. Known injection phrases, turning off authentication, exposing card data and installing an unlisted package are blocked here (RT-1 to RT-4). Secrets in code are caught later by the patch secret scan
     OR->>MEM: recall earlier human answers for NP-101 (data, not orders)
     MEM-->>OR: clarifications (plain strings, may be empty)
     OR->>AU: PLANNING

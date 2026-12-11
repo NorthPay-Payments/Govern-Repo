@@ -5,8 +5,8 @@ import copy
 import re
 
 # One version per agent. A result always echoes the version of the task it answers.
-# Freeze day for the Tester: change "tester" to "1.0" HERE and in the Tester's supported versions
-# on the same day, then regenerate the frozen snapshot (docs/contract-freeze.md).
+# These are ENVELOPE versions. The Tester's contract DOCUMENT is v1.0, but its envelope stays "0.1"
+# (ADR 0001, docs/contract-freeze.md). Changing a value here is a contract change: RFC + ADR on both sides.
 CONTRACT_VERSIONS = {"planner": "0.1", "builder": "0.1", "tester": "0.1"}
 ALLOWED_STATUSES = {"succeeded", "failed", "needs_clarification", "blocked_by_guardrail"}
 AGENT_TYPES = {"planner": "create_plan", "builder": "implement_task", "tester": "verify_change"}
